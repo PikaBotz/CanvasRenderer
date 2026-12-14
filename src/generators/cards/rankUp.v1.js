@@ -898,6 +898,7 @@ async function renderRankUpV1(opts = {}) {
   ctx.stroke();
 
   // 5c. Rank Emblem / Rank Icon + Rank Pill (vertically stacked & centered inside emblem column)
+  const rpX = cardX + 972;
   const emblemColLeft = divX + 12;
   const emblemColRight = rpX - 16;
   const emblemCx = Math.round((emblemColLeft + emblemColRight) / 2);
@@ -966,7 +967,6 @@ async function renderRankUpV1(opts = {}) {
   });
 
   // 5d. Whole-Tier Points Counter + Neon Pill Bar — vertically centered on `cardMidY`!
-  const rpX = cardX + 972;
   const barW = 420;
   const currStr = formatCompactMetric(safeCurr);
   const needStr = ` / ${formatCompactMetric(safeNeed)} ${cleanPointsName}`;

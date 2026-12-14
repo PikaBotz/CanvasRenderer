@@ -83,7 +83,9 @@ export function resolveCanvasPaint(ctx, spec, box, fallback = "#ffffff") {
   if (parsed.type === "radial") {
     grad = ctx.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, Math.max(w, h) * 0.65);
   } else {
-    const rad = ((Number(parsed.angle) || 135) * Math.PI) / 180;
+    // Standard CSS linear-gradient angle convention: 0deg=up, 90deg=right, 135deg=down-right, 180deg=top-to-bottom
+    const deg = Number.isFinite(Number(parsed.angle)) ? Number(parsed.angle) : 135;
+    const rad = ((deg - 90) * Math.PI) / 180;
     const dx = Math.cos(rad), dy = Math.sin(rad);
     const cx = x + w / 2, cy = y + h / 2;
     const halfLen = (Math.abs(w * dx) + Math.abs(h * dy)) / 2;

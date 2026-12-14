@@ -194,9 +194,10 @@ await loliLicense()
 
 ### 4. Disney Logo (`logos`)
 
-| Version 1 (Single Line) | Version 2 (Title + Subtitle) |
-| :---: | :---: |
-| <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v1.webp" alt="Disney Logo v1 (1080p)" width="340" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v2.webp" alt="Disney Logo v2 (1080p)" width="340" /> |
+| Version | Normal | Gradient, Color &amp; Custom |
+| :---: | :---: | :---: |
+| **v1** | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v1.webp" alt="Disney Logo v1 Normal (1080p)" width="340" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v1-custom.webp" alt="Disney Logo v1 Custom (1080p)" width="340" /> |
+| **v2** | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v2.webp" alt="Disney Logo v2 Normal (1080p)" width="340" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v2-custom.webp" alt="Disney Logo v2 Custom (1080p)" width="340" /> |
 
 **Quick (Default Usage)**
 ```js
@@ -400,7 +401,9 @@ const classic = await uptime({ version: 1, d: 3, h: 14, m: 22, s: 9, bg: "./bg.j
 
 ### 10. Level Up (`cards`)
 
-<img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/level-up.webp" alt="Level Up Example (1080p)" width="620" />
+| Default (Gold) | Custom (Theme &amp; Typography) |
+| :---: | :---: |
+| <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/level-up.webp" alt="Level Up Default Example (1080p)" width="380" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/level-up-custom.webp" alt="Level Up Custom Example (1080p)" width="380" /> |
 
 **Quick**
 ```js
@@ -440,7 +443,9 @@ await levelUp()
 
 ### 11. Rank Up (`cards`)
 
-<img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/rank-up.webp" alt="Rank Up Example (1080p)" width="620" />
+| Default (Purple) | Custom (Theme &amp; Typography) |
+| :---: | :---: |
+| <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/rank-up.webp" alt="Rank Up Default Example (1080p)" width="380" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/rank-up-custom.webp" alt="Rank Up Custom Example (1080p)" width="380" /> |
 
 **Quick**
 ```js

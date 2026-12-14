@@ -107,9 +107,15 @@ export class UnicodeRenderer {
       if (!pending) return;
       ctx.font = pending.font;
       const metrics = ctx.measureText(pending.renderText);
+      const measuredAscent = Number.isFinite(metrics.actualBoundingBoxAscent) && metrics.actualBoundingBoxAscent > 0
+        ? metrics.actualBoundingBoxAscent
+        : size * 0.78;
+      const measuredDescent = Number.isFinite(metrics.actualBoundingBoxDescent)
+        ? Math.max(0, metrics.actualBoundingBoxDescent)
+        : size * 0.18;
       runs.push({
         kind: "text", text: pending.text, renderText: pending.renderText, font: pending.font, resolved: pending.resolved,
-        width: metrics.width, ascent: metrics.actualBoundingBoxAscent || size * 0.78, descent: metrics.actualBoundingBoxDescent || size * 0.18,
+        width: metrics.width, ascent: measuredAscent, descent: measuredDescent,
       });
     };
     let pending = null;
@@ -145,7 +151,7 @@ export class UnicodeRenderer {
     flushTextRun(pending);
     let width = 0, maxAscent = 0, maxDescent = 0;
     for (const run of runs) { width += run.width; if (run.ascent > maxAscent) maxAscent = run.ascent; if (run.descent > maxDescent) maxDescent = run.descent; }
-    return { width, ascent: maxAscent || size * 0.78, descent: maxDescent || size * 0.18, runs };
+    return { width, ascent: maxAscent || size * 0.78, descent: runs.length > 0 ? maxDescent : size * 0.18, runs };
   }
   async measure(ctx, text, options = {}) { return this._buildRuns(ctx, text, options); }
   async truncate(ctx, text, maxWidth, options = {}) {

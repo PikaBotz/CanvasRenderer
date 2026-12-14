@@ -166,42 +166,52 @@ async function renderConnectedV1(opts = {}) {
     ctx.fillRect(0, 0, width, height);
   }
 
-  // ── 2) Outlined Background Watermark Text (customizable bgText, bgTextColor & bgTextOpacity) ──
+  // ── 2) Outlined Background Watermark Text (left-to-right, full-height & dead-center vertically) ──
   const bgTextOp = Math.max(0, Math.min(1, Number.isFinite(Number(opts.bgTextOpacity)) ? Number(opts.bgTextOpacity) : 0.2));
   if (bgText.trim() && bgTextOp > 0) {
     const bgFont = resolveFontFamily(opts.bgTextFont || "sonic", "Sonic Cut Thru Heavy Regular");
+    const bgFontSize = 1300;
+    const bgStartX = 160; // safe margin so slanted/italic first letters never clip on the left edge
+
     const bgMetrics = await renderer.measure(ctx, bgText, {
-      fontSize: 1300,
+      fontSize: bgFontSize,
       weight: 400,
       primaryFamily: bgFont,
     });
-    const bgAscent = bgMetrics.ascent || 900;
-    const bgDescent = bgMetrics.descent || 0;
+    const bgAscent = bgMetrics.ascent || 860;
+    const bgDescent = Number.isFinite(bgMetrics.descent) ? bgMetrics.descent : 0;
     const bgGlyphH = Math.max(1, bgAscent + bgDescent);
-    const scaleY = Math.min(1.8, (height - 80) / bgGlyphH);
+    const bgGlyphW = Math.max(1, bgMetrics.width || 800);
+
+    // Match the iconic full-height backdrop span (~45px top & bottom margin) and fit wide strings cleanly
+    const scaleY = Math.min(1.85, (height - 90) / bgGlyphH);
+    const maxBgW = width - bgStartX - 80;
+    const scaleX = bgGlyphW > maxBgW ? maxBgW / bgGlyphW : 1;
 
     ctx.save();
     ctx.globalAlpha = bgTextOp;
-    ctx.translate(width / 2 - 70, height / 2);
-    ctx.scale(1, scaleY);
+    ctx.lineJoin = "round";
+    ctx.translate(bgStartX, height / 2);
+    ctx.scale(scaleX, scaleY);
+
     const bgStrokePaint = resolveCanvasPaint(
       ctx,
       opts.bgTextColor ?? "#ffffff",
-      { x: -width * 0.4, y: -bgGlyphH / 2, w: width * 0.8, h: bgGlyphH },
+      { x: 0, y: -bgGlyphH / 2, w: bgGlyphW, h: bgGlyphH },
       "#ffffff",
     );
     await renderer.drawText(ctx, bgText, {
       x: 0,
       y: 0,
-      fontSize: 1300,
+      fontSize: bgFontSize,
       weight: 400,
       primaryFamily: bgFont,
-      align: "center",
+      align: "left",
       baseline: "middle",
       fill: false,
       strokeStyle: bgStrokePaint,
       lineWidth: 10,
-      maxWidth: width * 1.1,
+      ellipsis: false,
     });
     ctx.restore();
   }

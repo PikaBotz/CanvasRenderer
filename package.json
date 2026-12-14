@@ -1,6 +1,6 @@
 {
   "name": "@pikabotz/canvas-renderer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "High-performance Node.js Unicode + multi-family Emoji Canvas renderer and customizable card, logo, chat & fun image generators (360p\u20138K, PNG/JPG/WebP, CLI & fluent chaining).",
   "type": "module",
   "main": "./src/index.js",

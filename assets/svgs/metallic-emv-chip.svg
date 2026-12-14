@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" role="img" aria-labelledby="title desc">
+  <title id="title">Metallic gold EMV chip</title>
+  <desc id="desc">Rounded rectangular gold smart-card chip with symmetrical contact pads and central square, based on the first reference layout.</desc>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.92" y2="1">
+      <stop offset="0" stop-color="#fff2a0"/>
+      <stop offset=".18" stop-color="#ffdf55"/>
+      <stop offset=".48" stop-color="#d99a16"/>
+      <stop offset=".72" stop-color="#ffca35"/>
+      <stop offset="1" stop-color="#a96508"/>
+    </linearGradient>
+    <linearGradient id="goldFace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe985"/>
+      <stop offset=".35" stop-color="#f6bd27"/>
+      <stop offset=".72" stop-color="#e8a51a"/>
+      <stop offset="1" stop-color="#ffd95a"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#75400b"/>
+      <stop offset=".45" stop-color="#321606"/>
+      <stop offset="1" stop-color="#8b4c0a"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff7c6" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#fff9d8" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#fff7c6" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-25%" width="140%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="blur"/>
+      <feOffset dy="7" result="offset"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="chipClip"><rect x="58" y="48" width="524" height="344" rx="76"/></clipPath>
+  </defs>
+
+  <!-- Dark, slightly raised substrate and gold outer rim -->
+  <rect x="48" y="40" width="544" height="360" rx="84" fill="url(#edge)" filter="url(#shadow)"/>
+  <rect x="55" y="47" width="530" height="346" rx="78" fill="url(#gold)" stroke="#4a2108" stroke-width="5"/>
+  <rect x="62" y="54" width="516" height="332" rx="71" fill="none" stroke="#ffe68a" stroke-opacity=".72" stroke-width="2"/>
+
+  <!-- Engraved contact-pad channels. The first reference's mirrored layout is retained. -->
+  <g clip-path="url(#chipClip)" fill="none" stroke="url(#edge)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Top center Y-shaped split -->
+    <path d="M320 48 V112 L260 68 M320 112 L380 68"/>
+    <!-- Upper left and right horizontal contacts -->
+    <path d="M58 154 H198 L244 184 H274"/>
+    <path d="M58 226 H198 L244 196 H274"/>
+    <path d="M582 154 H442 L396 184 H366"/>
+    <path d="M582 226 H442 L396 196 H366"/>
+    <!-- Lower left and right horizontal contacts -->
+    <path d="M58 258 H198 L244 288 H274"/>
+    <path d="M58 330 H198 L244 300 H274"/>
+    <path d="M582 258 H442 L396 288 H366"/>
+    <path d="M582 330 H442 L396 300 H366"/>
+    <!-- Bottom center mirrored Y -->
+    <path d="M320 392 V328 L260 372 M320 328 L380 372"/>
+  </g>
+
+  <!-- Central square contact, with its own beveled edge -->
+  <rect x="269" y="177" width="102" height="130" rx="4" fill="url(#edge)"/>
+  <rect x="274" y="182" width="92" height="120" rx="2" fill="url(#goldFace)" stroke="#ffe58a" stroke-width="2"/>
+
+  <!-- Gold contact surfaces over the dark etched channels -->
+  <g clip-path="url(#chipClip)" fill="url(#goldFace)" stroke="#9b5c0b" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M64 60 H215 L274 111 V177 H246 L198 149 H64 Z"/>
+    <path d="M576 60 H425 L366 111 V177 H394 L442 149 H576 Z"/>
+    <path d="M64 231 H198 L246 204 H269 V282 H246 L198 255 H64 Z"/>
+    <path d="M576 231 H442 L394 204 H371 V282 H394 L442 255 H576 Z"/>
+    <path d="M64 335 H198 L274 309 V326 L215 380 H64 Z"/>
+    <path d="M576 335 H442 L366 309 V326 L425 380 H576 Z"/>
+    <path d="M274 60 H366 L320 104 Z"/>
+    <path d="M274 380 L320 336 L366 380 Z"/>
+  </g>
+
+  <!-- Subtle brushed-metal highlight -->
+  <g clip-path="url(#chipClip)" opacity=".22">
+    <path d="M70 92 H570 M70 96 H570 M70 100 H570" stroke="#fff8cf" stroke-width="1"/>
+    <path d="M70 350 H570 M70 354 H570" stroke="#fff3b1" stroke-width="1"/>
+    <rect x="65" y="55" width="510" height="330" fill="url(#shine)"/>
+  </g>
+</svg>

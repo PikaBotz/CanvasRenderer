@@ -1,0 +1,75 @@
+{
+  "name": "@pikabotz/canvas-renderer",
+  "version": "1.0.0",
+  "description": "High-performance Node.js Unicode + multi-family Emoji Canvas renderer and customizable card, logo, chat & fun image generators (360p\u20138K, PNG/JPG/WebP, CLI & fluent chaining).",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./types/index.d.ts",
+  "bin": {
+    "canvas-renderer": "./bin/canvas-renderer.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./renderer": {
+      "types": "./types/index.d.ts",
+      "import": "./src/renderer/index.js"
+    },
+    "./cards": "./src/generators/cards/index.js",
+    "./logos": "./src/generators/logos/index.js",
+    "./chat": "./src/generators/chat/index.js",
+    "./fun": "./src/generators/fun/index.js",
+    "./quotely": "./src/generators/chat/quotely.v1.js",
+    "./imessage": "./src/generators/chat/imessage.v1.js",
+    "./loli-license": "./src/generators/fun/loliLicense.v1.js"
+  },
+  "files": [
+    "assets",
+    "bin",
+    "src",
+    "types",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node tests/run-all.js",
+    "cli": "node bin/canvas-renderer.js"
+  },
+  "keywords": [
+    "canvas",
+    "napi-rs-canvas",
+    "unicode-renderer",
+    "apple-emoji",
+    "twemoji",
+    "quotely",
+    "imessage",
+    "image-generator",
+    "pikabotz",
+    "cli"
+  ],
+  "author": "PikaBotz Inc.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PikaBotz/CanvasRenderer.git"
+  },
+  "homepage": "https://github.com/PikaBotz/CanvasRenderer#readme",
+  "bugs": {
+    "url": "https://github.com/PikaBotz/CanvasRenderer/issues"
+  },
+  "peerDependencies": {
+    "@napi-rs/canvas": ">=0.1.50"
+  },
+  "dependencies": {
+    "emoji-db": "^1.0.0",
+    "fontkit": "^2.0.2"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^0.1.68"
+  }
+}

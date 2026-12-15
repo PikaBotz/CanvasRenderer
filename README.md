@@ -151,7 +151,7 @@ import { loliLicense } from "@pikabotz/canvas-renderer";
 const buffer = await loliLicense({
   name: "Pika-Kun",
   avatar: "./pfp.jpg",
-  loli: "./character.jpg",
+  loli: "auto", // or "./character.jpg" / URL / Buffer (auto fetches SFW anime art when online)
 });
 ```
 
@@ -247,7 +247,9 @@ const buffer = await multiStroke({
 
 ### 6. Connected Banner (`cards`)
 
-<img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/connected.webp" alt="Connected Banner Example (1080p)" width="620" />
+| Default | Detailed (Custom Theme &amp; Colors) |
+| :---: | :---: |
+| <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/connected.webp" alt="Connected Banner Default Example (1080p)" width="420" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/connected-detailed.webp" alt="Connected Banner Detailed Example (1080p)" width="420" /> |
 
 **Quick**
 ```js

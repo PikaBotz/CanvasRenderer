@@ -161,7 +161,7 @@ export const quotely: GeneratorFunction<CommonOptions & Record<string, any>>;
 export const imessage: GeneratorFunction<CommonOptions & { clock?: string; dark?: boolean; image?: MediaInput; name?: string; caption?: string; profilePic?: MediaInput; avatar?: MediaInput; avatarType?: AvatarFallbackType }>;
 export const loliLicense: GeneratorFunction<CommonOptions & {
   name?: string; sex?: string; limit?: string; level?: string; birthday?: string; id?: string;
-  avatar?: MediaInput; loli?: MediaInput; character?: MediaInput; photo?: MediaInput;
+  avatar?: MediaInput; loli?: "auto" | MediaInput; character?: "auto" | MediaInput; photo?: "auto" | MediaInput; waifuCategory?: string;
   is3D?: boolean | { enabled?: boolean; rotate?: number; skewX?: number; skewY?: number; scale?: number; depth?: number; edgeThickness?: number; edgeColor?: PaintSpec; bevel?: boolean; elevation?: number };
   glare?: boolean | { enabled?: boolean; style?: "diagonal" | "radial" | "holographic"; angle?: number; intensity?: number; width?: number; color?: PaintSpec; positionX?: number; positionY?: number };
   shadow?: boolean | { enabled?: boolean; color?: PaintSpec; blur?: number; offsetX?: number; offsetY?: number; groundShadow?: boolean };
@@ -174,3 +174,30 @@ export const loliLicense: GeneratorFunction<CommonOptions & {
 export const REGISTRY: Readonly<Record<string, GeneratorFunction<any>>>;
 export const CATEGORIES: Readonly<{ cards: string[]; logos: string[]; chat: string[]; fun: string[] }>;
 export function resolveGenerator(nameOrAlias: string): GeneratorFunction<any> | null;
+
+export const OFFLINE_ERROR_MESSAGE: string;
+export function checkInternetConnection(options?: { host?: string; timeoutMs?: number; lookupImpl?: Function }): Promise<boolean>;
+export function assertInternetConnection(options?: { host?: string; timeoutMs?: number; lookupImpl?: Function; message?: string }): Promise<true>;
+
+export interface WaifuCategory {
+  readonly key: string;
+  readonly label: string;
+  readonly aliases: readonly string[];
+  readonly providers: readonly { readonly id: string; readonly tag: string }[];
+}
+export interface WaifuImageResult {
+  category: WaifuCategory;
+  url: string;
+  artist: string | null;
+  sourceUrl: string | null;
+  provider: string;
+  buffer: Buffer;
+  mime: string;
+  ext: string;
+  isGif: boolean;
+}
+export const WAIFU_SFW_CATEGORIES: readonly WaifuCategory[];
+export function resolveWaifuCategory(input: string): WaifuCategory | null;
+export function detectImageType(buffer: Buffer): { mime: string; ext: string; isGif: boolean } | null;
+export function downloadWaifuImage(url: string, options?: { fetchImpl?: typeof fetch; timeoutMs?: number; staticOnly?: boolean }): Promise<{ buffer: Buffer; mime: string; ext: string; isGif: boolean }>;
+export function fetchWaifuImage(categoryOrKey?: string | WaifuCategory, options?: { checkOnline?: boolean; shufflePrimary?: boolean; staticOnly?: boolean; fetchImpl?: typeof fetch; lookupImpl?: Function }): Promise<WaifuImageResult>;

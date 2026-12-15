@@ -1,6 +1,6 @@
 {
   "name": "@pikabotz/canvas-renderer",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "High-performance Node.js Unicode + multi-family Emoji Canvas renderer and customizable card, logo, chat & fun image generators (360p\u20138K, PNG/JPG/WebP, CLI & fluent chaining).",
   "type": "module",
   "main": "./src/index.js",
@@ -23,7 +23,9 @@
     "./fun": "./src/generators/fun/index.js",
     "./quotely": "./src/generators/chat/quotely.v1.js",
     "./imessage": "./src/generators/chat/imessage.v1.js",
-    "./loli-license": "./src/generators/fun/loliLicense.v1.js"
+    "./loli-license": "./src/generators/fun/loliLicense.v1.js",
+    "./network": "./src/core/network.js",
+    "./waifu": "./src/core/waifu.js"
   },
   "files": [
     "assets",
@@ -31,7 +33,8 @@
     "src",
     "types",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "test": "node tests/run-all.js",

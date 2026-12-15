@@ -56,6 +56,9 @@ function createInitialState() {
       color: "#ffffff",
       shadow: true,
     },
+    onlineCheckHost: "google.com",
+    onlineCheckTimeoutMs: 2500,
+    onlineCheck: null,
     logger: defaultLogger,
     runTask: defaultRunTask,
     onEmojiAlert: null,
@@ -112,6 +115,9 @@ export function configure(options = {}) {
     else if (typeof options.watermark === "string") cfg.watermark = { ...cfg.watermark, enabled: true, text: options.watermark };
     else if (typeof options.watermark === "object" && options.watermark !== null) cfg.watermark = { ...cfg.watermark, ...options.watermark };
   }
+  if (typeof options.onlineCheckHost === "string" && options.onlineCheckHost.trim()) cfg.onlineCheckHost = options.onlineCheckHost.trim();
+  if (Number.isFinite(Number(options.onlineCheckTimeoutMs)) && Number(options.onlineCheckTimeoutMs) > 0) cfg.onlineCheckTimeoutMs = Number(options.onlineCheckTimeoutMs);
+  if (typeof options.onlineCheck === "function" || options.onlineCheck === null) cfg.onlineCheck = options.onlineCheck;
   return cfg;
 }
 

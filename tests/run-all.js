@@ -11,14 +11,19 @@ import {
   CATEGORIES,
   CanvasValidationError,
   DEFAULT_WATERMARK_TEXT,
+  OFFLINE_ERROR_MESSAGE,
   REGISTRY,
+  WAIFU_SFW_CATEGORIES,
+  assertInternetConnection,
   SUPPORTED_EMOJI_FAMILIES,
   SUPPORTED_QUALITIES,
   botCard,
+  checkInternetConnection,
   configure,
   connected,
   createDefaultAvatarCanvas,
   disneyLogo,
+  fetchWaifuImage,
   greeting,
   imessage,
   levelUp,
@@ -204,6 +209,68 @@ await test("Dual API (options object + fluent chain), PNG/JPG/WebP buffers & ato
   ]) {
     const buf = await promise;
     assert.ok(Buffer.isBuffer(buf) && buf.length > 500, `${label} must produce a valid image buffer`);
+  }
+});
+
+await test("Shared online connectivity service, multi-provider waifu engine & loliLicense auto offline guard", async () => {
+  assert.ok(WAIFU_SFW_CATEGORIES.length >= 4);
+
+  // 1) Offline check returns false and assertInternetConnection throws clean error
+  const offlineLookup = async () => { throw new Error("ENOTFOUND"); };
+  const onlineLookup = async () => ({ address: "142.250.190.78", family: 4 });
+  assert.equal(await checkInternetConnection({ lookupImpl: offlineLookup }), false);
+  assert.equal(await checkInternetConnection({ lookupImpl: onlineLookup }), true);
+  await assert.rejects(
+    () => assertInternetConnection({ lookupImpl: offlineLookup }),
+    (err) => err?.code === "ERR_OFFLINE" && err.message === OFFLINE_ERROR_MESSAGE,
+  );
+
+  // 2) Multi-provider failover: first provider 503 -> second succeeds with valid PNG
+  const pngBuf = await makeSamplePng(64, 64, "#ec4899");
+  let metaCalls = 0;
+  const mockFetch = async (url) => {
+    if (String(url).includes("img.example.test/waifu.png")) {
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "image/png" }),
+        async arrayBuffer() { return pngBuf.buffer.slice(pngBuf.byteOffset, pngBuf.byteOffset + pngBuf.byteLength); },
+      };
+    }
+    metaCalls++;
+    if (metaCalls === 1) return { ok: false, status: 503, async json() { return null; } };
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          results: [{ url: "https://img.example.test/waifu.png", artist_name: "TestArtist" }],
+          items: [{ url: "https://img.example.test/waifu.png" }],
+          image: { original: { url: "https://img.example.test/waifu.png" } },
+        };
+      },
+    };
+  };
+  const fetched = await fetchWaifuImage("waifu", {
+    checkOnline: true,
+    shufflePrimary: false,
+    staticOnly: true,
+    fetchImpl: mockFetch,
+    lookupImpl: onlineLookup,
+  });
+  assert.equal(fetched.mime, "image/png");
+  assert.ok(Buffer.isBuffer(fetched.buffer) && fetched.buffer.length === pngBuf.length);
+  assert.ok(metaCalls >= 2, "Expected failover to second provider after first returned HTTP 503");
+
+  // 3) loliLicense({ loli: "auto" }) throws clear offline error when internet check reports offline
+  configure({ onlineCheck: async () => false });
+  try {
+    await assert.rejects(
+      () => loliLicense({ name: "Offline User", loli: "auto", quality: "360p" }),
+      (err) => err?.code === "ERR_OFFLINE" && err.message.includes("Internet connection is needed for online mode"),
+    );
+  } finally {
+    configure({ onlineCheck: null });
   }
 });
 

@@ -12,6 +12,8 @@ export {
 } from "./core/media.js";
 export { renderBundledSvgCanvas, renderBundledQrCanvas } from "./core/svg.js";
 export { CanvasValidationError, SUPPORTED_EMOJI_FAMILIES, runAllValidators } from "./core/validator.js";
+export { OFFLINE_ERROR_MESSAGE, checkInternetConnection, assertInternetConnection } from "./core/network.js";
+export { WAIFU_SFW_CATEGORIES, resolveWaifuCategory, detectImageType, downloadWaifuImage, fetchWaifuImage } from "./core/waifu.js";
 
 export * from "./renderer/index.js";
 export * from "./generators/index.js";

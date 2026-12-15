@@ -4,6 +4,8 @@ import { resolveScaledDimensions } from "../../core/quality.js";
 import { parsePaintSpec, resolveCanvasPaint, resolveSolidFallbackColor } from "../../core/paint.js";
 import { drawCover, drawDefaultPersonAvatar, drawFittedImage, loadMediaImage, looksLikeImageInput, roundRectPath } from "../../core/media.js";
 import { renderBundledQrCanvas, renderBundledSvgCanvas } from "../../core/svg.js";
+import { assertInternetConnection } from "../../core/network.js";
+import { fetchWaifuImage } from "../../core/waifu.js";
 import { drawWatermark } from "../../core/watermark.js";
 import { getSharedRenderer, resolveFontFamily } from "../../renderer/index.js";
 
@@ -106,6 +108,12 @@ function drawCardGlare(ctx, x, y, w, h, glare) {
 }
 
 async function renderLoliLicenseV1(opts) {
+  const rawLoliInput = opts.loli ?? opts.character ?? opts.photo;
+  const isAutoLoli = typeof rawLoliInput === "string" && rawLoliInput.trim().toLowerCase() === "auto";
+  if (isAutoLoli) {
+    await assertInternetConnection();
+  }
+
   const { scale, width, height } = resolveScaledDimensions(LOGICAL_W, LOGICAL_H, opts.quality, { maxPixels: opts.maxPixels });
   const renderer = await getSharedRenderer({
     ensureFonts: true, ensureApple: true,
@@ -120,12 +128,18 @@ async function renderLoliLicenseV1(opts) {
   const bgImageSrc = opts.backgroundImage ?? bgObj?.image ?? (looksLikeImageInput(opts.background) ? opts.background : null);
   const bgColorSpec = bgObj?.color ?? (looksLikeImageInput(opts.background) ? "transparent" : (opts.background ?? "transparent"));
 
+  const loadLoliPromise = isAutoLoli
+    ? fetchWaifuImage(opts.waifuCategory || "waifu", { checkOnline: false, staticOnly: true })
+        .then((res) => loadMediaImage(res.buffer))
+        .catch(() => null)
+    : loadMediaImage(rawLoliInput);
+
   const [chipCanvas, stampCanvas, qrCanvas, avatarImg, loliImg, bgImg] = await Promise.all([
     renderBundledSvgCanvas("metallic-emv-chip.svg", { width: Math.max(128, Math.round(360 * scale)), height: Math.max(90, Math.round(250 * scale)) }),
     renderBundledSvgCanvas("loli-bureau-stamp.svg", { width: Math.max(256, Math.round(1000 * scale)), height: Math.max(256, Math.round(1000 * scale)), tint: opts.stampColor ?? "#777777" }),
     renderBundledQrCanvas({ size: Math.max(128, Math.round(380 * scale)), color: opts.qrColor ?? "#111111", background: opts.qrBackground ?? "transparent" }),
     loadMediaImage(opts.avatar),
-    loadMediaImage(opts.loli ?? opts.character ?? opts.photo),
+    loadLoliPromise,
     bgImageSrc ? loadMediaImage(bgImageSrc) : null,
   ]);
 
@@ -356,7 +370,7 @@ export const loliLicense = createGenerator({
   defaults: { name: "PikaBotz", sex: "weeb", limit: "unlimited", level: "Cuddles And Kisses", birthday: "03/11/2005", id: "000001", background: "transparent", is3D: false, quality: "4k" },
   schema: {
     name: { type: "string" }, sex: { type: "string" }, limit: { type: "string" }, level: { type: "string" }, birthday: { type: "string" }, id: { type: "string" },
-    avatar: {}, loli: {}, is3D: {}, glare: {}, shadow: {},
+    avatar: {}, loli: {}, waifuCategory: { type: "string" }, is3D: {}, glare: {}, shadow: {},
     background: {}, backgroundImage: {}, backgroundFit: { type: "string" }, backgroundPosition: { type: "string" },
     backgroundBlur: { type: "number", min: 0, max: 48 }, backgroundOpacity: { type: "number", min: 0, max: 1 },
     backgroundOverlay: {}, backgroundRadius: { type: "number", min: 0, max: 200 }, backgroundVignette: {},

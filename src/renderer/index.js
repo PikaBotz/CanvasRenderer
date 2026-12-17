@@ -7,9 +7,11 @@ import { getConfig, getLogger } from "../core/config.js";
 import { BUNDLED_FONTS_DIR } from "../core/paths.js";
 import { UnicodeFontResolver } from "./font-resolver.js";
 import { EmojiRenderer } from "./emoji-renderer.js";
+import { reportMissingGlyph } from "../core/reporter.js";
 import {
-  ensureRendererFonts, ensureAppleFont, ensureFontsForCodePoints,
-  ensureRankUpFonts, resolveScriptFontForCodePoint, getSfProFontPath, RANKUP_FONT_FAMILIES,
+  ensureRendererFonts, ensureAppleFont, ensureFontsForCodePoints, ensureFontForCodePoint,
+  ensureUnifontForCodePoint, ensureRankUpFonts, resolveScriptFontForCodePoint,
+  resolveFallbackFontForCodePoint, getSfProFontPath, RANKUP_FONT_FAMILIES,
 } from "./fonts/ensure-fonts.js";
 
 const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -94,8 +96,22 @@ export class UnicodeRenderer {
     this.registered = new Set();
   }
   _registerFont(resolved) {
-    if (!resolved?.file || this.registered.has(resolved.file)) return;
-    try { if (GlobalFonts.registerFromPath(resolved.file, resolved.family) !== false) this.registered.add(resolved.file); } catch {}
+    if (!resolved) return;
+    const list = Array.isArray(resolved.fonts) && resolved.fonts.length > 0
+      ? resolved.fonts
+      : (resolved.file ? [{ file: resolved.file, family: resolved.family }] : []);
+    for (const entry of list) {
+      if (!entry?.file || this.registered.has(entry.file)) continue;
+      try { if (GlobalFonts.registerFromPath(entry.file, entry.family) !== false) this.registered.add(entry.file); } catch {}
+    }
+  }
+  _buildFontString(resolved, { size, weight, italic }) {
+    const fams = Array.isArray(resolved?.families) && resolved.families.length > 0
+      ? resolved.families
+      : [resolved?.family || "Noto Sans"];
+    const unique = [...new Set(fams.filter(Boolean))];
+    const stack = unique.map((f) => `"${String(f).replace(/"/g, '\"')}"`).join(", ");
+    return `${italic ? "italic " : ""}${weight} ${size}px ${stack}`;
   }
   segment(text) { return [...GRAPHEME_SEGMENTER.segment(String(text ?? ""))].map((x) => x.segment); }
   async _buildRuns(ctx, text, options = {}) {
@@ -134,17 +150,59 @@ export class UnicodeRenderer {
         }
       }
       let resolved = this.fontResolver.resolveGrapheme(grapheme, { weight, italic, primaryFamily });
-      if (!resolved.complete && options.autoDownloadScriptFonts !== false) {
-        const loadedFonts = await ensureFontsForCodePoints(resolved.codePoints);
-        if (loadedFonts.length > 0) {
+      if (!resolved.complete && options.autoDownloadScriptFonts !== false && typeof this.fontResolver.addFontFile === "function") {
+        const missingCps = Array.isArray(resolved.missingCodePoints) && resolved.missingCodePoints.length > 0
+          ? resolved.missingCodePoints
+          : (resolved.codePoints || [...grapheme].map((ch) => ch.codePointAt(0)));
+
+        // Stage 1: Try official Noto script fonts for missing codepoints
+        const loadedNoto = await ensureFontsForCodePoints(missingCps, { allowUnifont: false });
+        if (loadedNoto.length > 0) {
           let indexedAny = false;
-          for (const lf of loadedFonts) { if (this.fontResolver.addFontFile(lf.file)) indexedAny = true; }
+          for (const lf of loadedNoto) { if (this.fontResolver.addFontFile(lf.file)) indexedAny = true; }
           if (indexedAny) resolved = this.fontResolver.resolveGrapheme(grapheme, { weight, italic, primaryFamily });
         }
+
+        // Stage 2: If still missing any glyph, automatically fall back to GNU Unifont catch-all
+        if (!resolved.complete) {
+          const stillMissing = Array.isArray(resolved.missingCodePoints) && resolved.missingCodePoints.length > 0
+            ? resolved.missingCodePoints
+            : missingCps;
+          const loadedUnifont = await ensureFontsForCodePoints(stillMissing, { allowUnifont: true, forceUnifont: true });
+          if (loadedUnifont.length > 0) {
+            let indexedAny = false;
+            for (const lf of loadedUnifont) { if (this.fontResolver.addFontFile(lf.file)) indexedAny = true; }
+            if (indexedAny) resolved = this.fontResolver.resolveGrapheme(grapheme, { weight, italic, primaryFamily });
+          }
+        }
       }
+
+      if (!resolved.complete && options.reportMissingGlyphs !== false) {
+        const missingCps = Array.isArray(resolved.missingCodePoints) && resolved.missingCodePoints.length > 0
+          ? resolved.missingCodePoints
+          : (resolved.codePoints || [...grapheme].map((ch) => ch.codePointAt(0)));
+        reportMissingGlyph({
+          grapheme,
+          missingCodePoints: missingCps,
+          clusterCodePoints: resolved.codePoints || [...grapheme].map((ch) => ch.codePointAt(0)),
+          primaryFamily: primaryFamily || this.fontResolver.primaryFamily,
+          resolvedFamilies: resolved.families || (resolved.family ? [resolved.family] : []),
+        }).catch(() => {});
+      }
+
       this._registerFont(resolved);
-      const font = `${italic ? "italic " : ""}${weight} ${size}px "${resolved.family}"`;
-      const renderChar = resolved.complete ? grapheme : "\uFFFD";
+      const font = this._buildFontString(resolved, { size, weight, italic });
+      let renderChar = grapheme;
+      if (!resolved.complete) {
+        const cps = resolved.codePoints || [...grapheme].map((ch) => ch.codePointAt(0));
+        const missingSet = new Set(resolved.missingCodePoints || cps);
+        // If the base glyph IS supported and only a combining mark is missing, keep supported codepoints instead of turning the whole grapheme into ``
+        if (cps.length > 1 && !missingSet.has(cps[0])) {
+          renderChar = cps.filter((cp) => !missingSet.has(cp)).map((cp) => String.fromCodePoint(cp)).join("");
+        } else {
+          renderChar = "\uFFFD";
+        }
+      }
       if (pending && pending.font === font) { pending.text += grapheme; pending.renderText += renderChar; }
       else { flushTextRun(pending); pending = { text: grapheme, renderText: renderChar, font, resolved }; }
     }
@@ -242,4 +300,4 @@ export async function getSharedRenderer({ ensureFonts = true, ensureApple = true
   return st.renderersByKey.get(rKey);
 }
 
-export { UnicodeFontResolver, EmojiRenderer, ensureRendererFonts, ensureAppleFont, ensureFontsForCodePoints, ensureRankUpFonts, resolveScriptFontForCodePoint, getSfProFontPath, RANKUP_FONT_FAMILIES };
+export { UnicodeFontResolver, EmojiRenderer, ensureRendererFonts, ensureAppleFont, ensureFontsForCodePoints, ensureFontForCodePoint, ensureUnifontForCodePoint, ensureRankUpFonts, resolveScriptFontForCodePoint, resolveFallbackFontForCodePoint, getSfProFontPath, RANKUP_FONT_FAMILIES };

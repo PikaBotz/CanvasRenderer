@@ -23,6 +23,9 @@ import { BUNDLED_FONTS_DIR } from "../core/paths.js";
 
 const FONT_EXTENSIONS = new Set(['.ttf', '.otf', '.ttc', '.otc'])
 
+// Invisible formatting / variation-selector codepoints that should not force a cluster to fail coverage checks
+const NON_BLOCKING_CODEPOINTS = new Set([0x200B, 0x200C, 0x200D, 0xFE0E, 0xFE0F, 0xFEFF])
+
 /**
  * Builds the list of directories to scan for fonts: OS-standard system
  * font directories, a project-local `assets/fonts` directory (included
@@ -273,6 +276,10 @@ export class UnicodeFontResolver {
 
     const family = record.family.toLowerCase()
     if (/symbol|dingbat|wingdings|webdings|icon|emoji/.test(family)) score -= 10000
+    // Keep GNU Unifont strictly as last-resort catch-all so SF-Pro & Noto always take priority
+    if (recNorm !== primNorm && /^unifont/.test(recNorm)) {
+      score -= 45000
+    }
     // Prevent stylized/black display fonts in assets/fonts/ from hijacking regular text
     if (recNorm !== primNorm && /archivo\s*black|game\s*of\s*squids|sonic\s*cut|waltograph|ocr[\s-]*a|\bblack\b|\bheavy\b/.test(family)) {
       score -= 30000
@@ -335,27 +342,79 @@ export class UnicodeFontResolver {
     if (this.graphemeCache.has(key)) return this.graphemeCache.get(key)
 
     const codePoints = [...grapheme].map(ch => ch.codePointAt(0))
+    const requiredCodePoints = codePoints.filter(cp => !NON_BLOCKING_CODEPOINTS.has(cp))
+    const checkPoints = requiredCodePoints.length > 0 ? requiredCodePoints : codePoints
     this.initialize()
 
-    const all = this.fonts.filter(font => codePoints.every(cp => font.characterSet.has(cp)))
+    // 1) Fast path: single font covers every required codepoint in the grapheme
+    const all = this.fonts.filter(font => checkPoints.every(cp => font.characterSet.has(cp)))
     all.sort((a, b) => this._score(b, requested) - this._score(a, requested))
 
-    let result = all[0] || null
-    if (!result && codePoints.length) result = this._bestForCodePoint(codePoints[0], requested)
+    if (all.length > 0) {
+      const winner = all[0]
+      const resolved = {
+        family: winner.family,
+        families: [winner.family],
+        file: winner.file,
+        fonts: [{ family: winner.family, file: winner.file, postscript: winner.postscript }],
+        postscript: winner.postscript,
+        complete: true,
+        mixed: false,
+        codePoints,
+        missingCodePoints: []
+      }
+      this._setBounded(this.graphemeCache, key, resolved)
+      return resolved
+    }
 
-    const fallback = result || this._fallbackRecord()
+    // 2) Mixed-font cluster path: resolve each codepoint independently so Skia/HarfBuzz
+    //    can shape combining marks over CJK/symbol/box-drawing bases (e.g. `︻̷̿`) via CSS font stack
+    const matchedFonts = []
+    const seenFamily = new Set()
+    const missingCodePoints = []
+
+    for (const cp of checkPoints) {
+      const match = this._bestForCodePoint(cp, requested)
+      if (match) {
+        const famKey = match.family.toLowerCase()
+        if (!seenFamily.has(famKey)) {
+          seenFamily.add(famKey)
+          matchedFonts.push({ family: match.family, file: match.file, postscript: match.postscript })
+        }
+      } else {
+        missingCodePoints.push(cp)
+      }
+    }
+
+    const primaryMatch = matchedFonts[0] || null
+    const fallback = primaryMatch || this._fallbackRecord()
+    const families = matchedFonts.length > 0
+      ? matchedFonts.map(f => f.family)
+      : (fallback ? [fallback.family] : [prim])
+    const fonts = matchedFonts.length > 0
+      ? matchedFonts
+      : (fallback ? [{ family: fallback.family, file: fallback.file, postscript: fallback.postscript }] : [])
+
     const resolved = fallback ? {
       family: fallback.family,
+      families,
       file: fallback.file,
+      fonts,
       postscript: fallback.postscript,
-      complete: Boolean(result && codePoints.every(cp => result.characterSet.has(cp))),
-      codePoints
+      complete: matchedFonts.length > 0 && missingCodePoints.length === 0,
+      mixed: matchedFonts.length > 1,
+      codePoints,
+      missingCodePoints
     } : {
       family: prim,
+      families: [prim],
       file: null,
+      fonts: [],
       postscript: null,
       complete: false,
-      codePoints
+      mixed: false,
+      codePoints,
+      missingCodePoints: checkPoints
     }
 
     this._setBounded(this.graphemeCache, key, resolved)

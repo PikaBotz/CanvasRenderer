@@ -66,6 +66,14 @@ export interface GlobalConfigOptions {
   logger?: LoggerLike | "silent" | "error" | "warn" | "info" | "debug";
   runTask?: <T>(meta: { name: string; quality?: string }, fn: () => Promise<T>) => Promise<T>;
   onEmojiAlert?: ((subject: string, html: string) => Promise<void> | void) | null;
+  onlineCheckHost?: string;
+  onlineCheckTimeoutMs?: number;
+  onlineCheck?: ((opts: { host: string; timeoutMs: number }) => Promise<boolean> | boolean) | null;
+  enableUnifontFallback?: boolean;
+  issueReportUrl?: string | null;
+  issueReportHeaders?: Record<string, string> | null;
+  issueReportTimeoutMs?: number;
+  onMissingGlyph?: ((report: MissingGlyphReport) => Promise<void> | void) | null;
 }
 
 export function configure(options?: GlobalConfigOptions): any;
@@ -176,8 +184,39 @@ export const CATEGORIES: Readonly<{ cards: string[]; logos: string[]; chat: stri
 export function resolveGenerator(nameOrAlias: string): GeneratorFunction<any> | null;
 
 export const OFFLINE_ERROR_MESSAGE: string;
-export function checkInternetConnection(options?: { host?: string; timeoutMs?: number; lookupImpl?: Function }): Promise<boolean>;
+export function checkInternetConnection(options?: { host?: string; timeoutMs?: number; useCache?: boolean; lookupImpl?: Function }): Promise<boolean>;
 export function assertInternetConnection(options?: { host?: string; timeoutMs?: number; lookupImpl?: Function; message?: string }): Promise<true>;
+export function logOfflineNoticeOnce(context?: string, message?: string): boolean;
+export function resetOfflineNoticeState(): void;
+export function resolveFallbackFontForCodePoint(codePoint: number): { folder: string; filename: string; family: string; urls: readonly string[] } | null;
+
+export const DEFAULT_ISSUE_REPORT_URL: string;
+
+export interface MissingGlyphReport {
+  id: "canvas_renderer";
+  type: "package";
+  timestamp: number;
+  issue: string;
+  glyph: {
+    grapheme: string;
+    missing: Array<{ char: string; codePoint: string; decimal: number }>;
+    clusterCodePoints: string[];
+    primaryFamily: string;
+    resolvedFamilies: string[];
+  };
+  technical_data: {
+    packageName: string;
+    packageVersion: string;
+    node: string;
+    platform: string;
+    arch: string;
+    osType: string;
+    osRelease: string;
+  };
+}
+export function buildMissingGlyphReport(params: { grapheme?: string; missingCodePoints?: number[]; clusterCodePoints?: number[]; primaryFamily?: string; resolvedFamilies?: string[] }): MissingGlyphReport;
+export function reportMissingGlyph(params: { grapheme?: string; missingCodePoints?: number[]; clusterCodePoints?: number[]; primaryFamily?: string; resolvedFamilies?: string[] }, options?: { fetchImpl?: typeof fetch; lookupImpl?: Function }): Promise<{ sent: boolean; deduplicated?: boolean; reason?: string; report?: MissingGlyphReport }>;
+export function resetReportedGlyphs(): void;
 
 export interface WaifuCategory {
   readonly key: string;

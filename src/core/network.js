@@ -1,7 +1,44 @@
 import dns from "node:dns/promises";
-import { getConfig } from "./config.js";
+import { getConfig, getLogger } from "./config.js";
 
 export const OFFLINE_ERROR_MESSAGE = "Internet connection is needed for online mode.";
+
+const ONLINE_CACHE_TTL_MS = 15_000;
+const OFFLINE_LOG_COOLDOWN_MS = 5 * 60 * 1000;
+
+let cachedOnlineStatus = null;
+let cachedOnlineAt = 0;
+const offlineNoticeTimestamps = new Map();
+
+/**
+ * Clears cached connectivity status and offline log cooldowns (useful for tests).
+ */
+export function resetOfflineNoticeState() {
+  cachedOnlineStatus = null;
+  cachedOnlineAt = 0;
+  offlineNoticeTimestamps.clear();
+}
+
+/**
+ * Logs a single non-spammy terminal warning when an optional online feature
+ * (such as on-demand font download or issue reporting) is skipped while offline.
+ *
+ * @param {string} [context="network"]
+ * @param {string} [message]
+ * @returns {boolean} True if logged this call, false if suppressed by cooldown.
+ */
+export function logOfflineNoticeOnce(
+  context = "network",
+  message = "No internet connection detected — running in offline mode with locally available resources.",
+) {
+  const key = String(context || "network").trim().toLowerCase();
+  const now = Date.now();
+  const last = offlineNoticeTimestamps.get(key) || 0;
+  if (now - last < OFFLINE_LOG_COOLDOWN_MS) return false;
+  offlineNoticeTimestamps.set(key, now);
+  getLogger().warn(message, { label: "[NETWORK]" });
+  return true;
+}
 
 /**
  * Silently and quickly verifies internet connectivity using DNS lookup with
@@ -10,12 +47,14 @@ export const OFFLINE_ERROR_MESSAGE = "Internet connection is needed for online m
  * @param {object} [options]
  * @param {string} [options.host="google.com"]
  * @param {number} [options.timeoutMs=2500]
+ * @param {boolean} [options.useCache=false] - Reuse a recent (<15s) connectivity result when true.
  * @param {Function} [options.lookupImpl] - Optional custom lookup implementation (useful for tests).
  * @returns {Promise<boolean>}
  */
 export async function checkInternetConnection({
   host,
   timeoutMs,
+  useCache = false,
   lookupImpl,
 } = {}) {
   const cfg = getConfig();
@@ -27,6 +66,10 @@ export async function checkInternetConnection({
     } catch {
       return false;
     }
+  }
+
+  if (useCache && !lookupImpl && !host && cachedOnlineStatus !== null && Date.now() - cachedOnlineAt < ONLINE_CACHE_TTL_MS) {
+    return cachedOnlineStatus;
   }
 
   const targetHost = String(host || cfg.onlineCheckHost || "google.com").trim() || "google.com";
@@ -53,6 +96,11 @@ export async function checkInternetConnection({
     isOnline = false;
   } finally {
     if (timer) clearTimeout(timer);
+  }
+
+  if (!lookupImpl && !host) {
+    cachedOnlineStatus = isOnline;
+    cachedOnlineAt = Date.now();
   }
 
   return isOnline;

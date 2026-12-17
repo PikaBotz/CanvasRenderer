@@ -529,6 +529,11 @@ configure({
   emojiFallbackOrder: ["twemoji", "openmoji", "noto"],
   maxPixels: 56_000_000,                  // OOM safety pixel cap
   logLevel: "warn",                       // "silent" | "error" | "warn" | "info" | "debug"
+  // Optional: automatic GNU Unifont catch-all & missing-glyph issue reporting
+  enableUnifontFallback: true,            // auto-downloads GNU Unifont BMP/Upper if Noto/system fonts lack a glyph
+  issueReportUrl: "https://webx-pika.vercel.app/api/issues", // default privacy-safe missing-glyph collector (set null/false or CANVAS_RENDERER_ISSUE_REPORT_URL=off to disable)
+  // issueReportHeaders: { "x-api-key": "..." },
+  // onMissingGlyph: (report) => console.warn(report.issue),
   // Optional: plug in your own logger or heavy job queue (e.g. AnyaBotV3's heavy.run)
   // logger: myLogger,
   // runTask: (meta, fn) => myQueue.run(meta, fn),
@@ -582,7 +587,7 @@ await quotely()
   .toBuffer();
 ```
 
-* Missing rare Unicode scripts (Cuneiform, Egyptian Hieroglyphs, Runic, Canadian Aboriginal, Devanagari, Arabic, Hebrew, Thai, CJK, etc.) are automatically downloaded on demand from official Google Noto fonts into `cacheDir/fonts/`.
+* Missing rare Unicode scripts (Cuneiform, Egyptian Hieroglyphs, Runic, Canadian Aboriginal, Devanagari, Arabic, Hebrew, Thai, CJK & CJK Compatibility Forms like `︻`, etc.) are automatically downloaded on demand from official Google Noto fonts into `cacheDir/fonts/`, with **GNU Unifont** (`BMP` + `Upper`) as an automatic last-resort catch-all and multi-font CSS fallback stacks for mixed combining clusters (such as `▄︻̷̿┻̿═━一`). All on-demand downloads verify internet connectivity first and log a single non-throwing warning when offline.
 
 ### 5. Emoji Family Picker
 
@@ -635,7 +640,7 @@ const ctx = canvas.getContext("2d");
 await renderer.drawText(ctx, "✧𝕻𝖎𝖐𝖆≈𝕶𝖚𝖓𒀖 🖤🥀", { x: 60, y: 150, fontSize: 64, fillStyle: "#ffffff" });
 ```
 
-Available subpath exports: `@pikabotz/canvas-renderer`, `/renderer`, `/cards`, `/logos`, `/chat`, `/fun`, `/quotely`, `/imessage`, `/loli-license`.
+Available subpath exports: `@pikabotz/canvas-renderer`, `/renderer`, `/cards`, `/logos`, `/chat`, `/fun`, `/quotely`, `/imessage`, `/loli-license`, `/network`, `/waifu`, `/reporter`.
 
 ---
 

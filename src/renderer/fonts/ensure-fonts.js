@@ -12,6 +12,7 @@ import fs from 'fs'
 import path from 'path'
 import { GlobalFonts } from '@napi-rs/canvas'
 import { getConfig, getLogger } from "../../core/config.js";
+import { checkInternetConnection, logOfflineNoticeOnce } from "../../core/network.js";
 import { BUNDLED_FONTS_DIR } from "../../core/paths.js";
 
 const fsp = fs.promises
@@ -274,6 +275,11 @@ export function ensureAppleFont ({ force = false } = {}) {
         return getSfProFontPath()
       }
 
+      if (!await checkInternetConnection({ useCache: true })) {
+        logOfflineNoticeOnce('fonts', 'No internet connection — skipping on-demand font download (using locally installed fonts).')
+        return null
+      }
+
       getLogger().info('📦 Downloading Apple SF-Pro font on demand...', { label: '[FONTS]' })
 
       let buffer = null
@@ -321,9 +327,18 @@ export function ensureRendererFonts () {
 async function downloadMissingFonts () {
   await fsp.mkdir(getFontsDir(), { recursive: true })
 
+  let checkedOnline = false
   for (const [filename, url] of Object.entries(REQUIRED_FONTS)) {
     const dest = path.join(getFontsDir(), filename)
     if (await isValidFontFile(dest)) continue
+
+    if (!checkedOnline) {
+      checkedOnline = true
+      if (!await checkInternetConnection({ useCache: true })) {
+        logOfflineNoticeOnce('fonts', 'No internet connection — skipping on-demand Noto font downloads (using locally installed fonts).')
+        return
+      }
+    }
 
     try {
       getLogger().info(`📦 Downloading font ${filename}...`, { label: '[FONTS]' })
@@ -466,6 +481,9 @@ export function ensureRankUpFonts () {
       const fbDest = path.join(getFontsDir(), RANKUP_BRUSH_FALLBACK_FONT.filename)
       try {
         if (!await isValidFontFile(fbDest)) {
+          if (!await checkInternetConnection({ useCache: true })) {
+            logOfflineNoticeOnce('fonts', 'No internet connection — skipping fallback brush font download.')
+          } else {
           getLogger().info(`Downloading fallback brush font ${RANKUP_BRUSH_FALLBACK_FONT.filename}...`, { label: '[FONTS]' })
           const res = await fetch(RANKUP_BRUSH_FALLBACK_FONT.url, {
             headers: { 'User-Agent': BROWSER_UA },
@@ -476,8 +494,9 @@ export function ensureRankUpFonts () {
           if (!isValidFontBuffer(buf)) throw new Error('Invalid TTF/OTF binary')
           await atomicWriteFile(fbDest, buf)
           ready.downloadedAny = true
+          }
         }
-        ready.brushFallback = registerRankUpFontFile(fbDest, RANKUP_BRUSH_FALLBACK_FONT.family)
+        if (fs.existsSync(fbDest)) ready.brushFallback = registerRankUpFontFile(fbDest, RANKUP_BRUSH_FALLBACK_FONT.family)
       } catch (err) {
         getLogger().warn(`Could not load ${RANKUP_BRUSH_FALLBACK_FONT.filename}: ${err.message}`, { label: '[FONTS]' })
       }
@@ -487,6 +506,10 @@ export function ensureRankUpFonts () {
       const dest = path.join(getFontsDir(), filename)
       try {
         if (!await isValidFontFile(dest)) {
+          if (!await checkInternetConnection({ useCache: true })) {
+            logOfflineNoticeOnce('fonts', 'No internet connection — skipping Rank-Up HUD font download.')
+            continue
+          }
           getLogger().info(`Downloading font ${filename}...`, { label: '[FONTS]' })
           const res = await fetch(meta.url, {
             headers: { 'User-Agent': BROWSER_UA },
@@ -608,10 +631,50 @@ export const UNICODE_SCRIPT_FONTS = Object.freeze([
     folder: 'NotoSansSC',
     filename: 'NotoSansSC-Regular.otf',
     family: 'Noto Sans SC',
-    ranges: [[0x2E80, 0x303F], [0x3400, 0x4DBF], [0x4E00, 0x9FFF], [0xF900, 0xFAFF], [0xFF00, 0xFF64]],
+    ranges: [
+      [0x2E80, 0x303F], [0x3100, 0x33FF], [0x3400, 0x4DBF], [0x4E00, 0x9FFF],
+      [0xF900, 0xFAFF], [0xFE10, 0xFE1F], [0xFE30, 0xFE4F], [0xFE50, 0xFE6F], [0xFF00, 0xFF64]
+    ],
     urls: Object.freeze([`${NOTO_CJK_BASE}/SC/NotoSansSC-Regular.otf`])
   })
 ])
+
+/**
+ * Automatic catch-all GNU Unifont fallback fonts (BMP Plane 0 + Upper Planes 1-2).
+ * Only downloaded when a rendered glyph is not covered by SF-Pro, Noto, or any system font.
+ */
+export const UNIFONT_FALLBACK_FONTS = Object.freeze({
+  bmp: Object.freeze({
+    folder: 'Unifont',
+    filename: 'Unifont-BMP.otf',
+    family: 'Unifont',
+    urls: Object.freeze([
+      'https://ftp.gnu.org/gnu/unifont/unifont-18.0.02/unifont-18.0.02.otf',
+      'https://unifoundry.com/pub/unifont/unifont-17.0.04/font-builds/unifont-17.0.04.otf',
+      'https://github.com/multitheftauto/unifont/releases/download/v16.0.04/unifont-16.0.04.otf'
+    ])
+  }),
+  upper: Object.freeze({
+    folder: 'UnifontUpper',
+    filename: 'Unifont-Upper.otf',
+    family: 'Unifont Upper',
+    urls: Object.freeze([
+      'https://ftp.gnu.org/gnu/unifont/unifont-18.0.02/unifont_upper-18.0.02.otf',
+      'https://unifoundry.com/pub/unifont/unifont-17.0.04/font-builds/unifont_upper-17.0.04.otf',
+      'https://github.com/multitheftauto/unifont/releases/download/v16.0.04/unifont-SMP-Upper-16.0.04.otf'
+    ])
+  })
+})
+
+/**
+ * Resolves the catch-all GNU Unifont entry covering a Unicode codepoint (BMP vs Upper planes).
+ * @param {number} codePoint
+ */
+export function resolveFallbackFontForCodePoint (codePoint) {
+  const cp = Number(codePoint)
+  if (!Number.isFinite(cp) || cp < 0 || cp > 0x10FFFF) return null
+  return cp <= 0xFFFF ? UNIFONT_FALLBACK_FONTS.bmp : UNIFONT_FALLBACK_FONTS.upper
+}
 
 const scriptFontInFlight = new Map()
 const scriptFontCooldown = new Map()
@@ -638,8 +701,7 @@ export function resolveScriptFontForCodePoint (codePoint) {
  * @param {number} codePoint
  * @returns {Promise<{ file: string, family: string, downloaded: boolean }|null>}
  */
-export async function ensureFontForCodePoint (codePoint) {
-  const entry = resolveScriptFontForCodePoint(codePoint)
+async function ensureFontEntry (entry, { label = 'Unicode script font', fetchImpl = globalThis.fetch, lookupImpl } = {}) {
   if (!entry) return null
 
   const dest = path.join(getFontsDir(), entry.filename)
@@ -655,21 +717,29 @@ export async function ensureFontForCodePoint (codePoint) {
   }
 
   const job = (async () => {
+    if (!await checkInternetConnection({ useCache: true, lookupImpl })) {
+      logOfflineNoticeOnce(
+        'fonts',
+        `No internet connection — cannot download missing ${label} (${entry.filename}); using locally installed fonts.`,
+      )
+      return null
+    }
+
     await fsp.mkdir(getFontsDir(), { recursive: true })
     let lastErr = null
     for (const url of entry.urls) {
       try {
-        getLogger().info(`📦 Downloading missing Unicode script font ${entry.filename}...`, { label: '[FONTS]' })
-        const res = await fetch(url, {
+        getLogger().info(`📦 Downloading missing ${label} ${entry.filename}...`, { label: '[FONTS]' })
+        const res = await fetchImpl(url, {
           headers: { 'User-Agent': BROWSER_UA },
-          signal: AbortSignal.timeout(25_000)
+          signal: AbortSignal.timeout(35_000)
         })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const buf = Buffer.from(await res.arrayBuffer())
         if (!isValidFontBuffer(buf)) throw new Error('Downloaded file is not a valid TTF/OTF font')
         await atomicWriteFile(dest, buf)
         scriptFontCooldown.delete(entry.filename)
-        getLogger().success(`✅ Unicode script font ${entry.filename} ready.`, { label: '[FONTS]' })
+        getLogger().success(`✅ ${label} ${entry.filename} ready.`, { label: '[FONTS]' })
         return { file: dest, family: entry.family, downloaded: true }
       } catch (err) {
         lastErr = err
@@ -677,7 +747,7 @@ export async function ensureFontForCodePoint (codePoint) {
     }
     scriptFontCooldown.set(entry.filename, Date.now() + FAILURE_COOLDOWN_MS)
     getLogger().warn(
-      `⚠️ Could not download script font ${entry.filename}: ${lastErr?.message || 'unknown error'}`,
+      `⚠️ Could not download ${label} ${entry.filename}: ${lastErr?.message || 'unknown error'}`,
       { label: '[FONTS]' }
     )
     return null
@@ -689,19 +759,38 @@ export async function ensureFontForCodePoint (codePoint) {
   return job
 }
 
+export async function ensureFontForCodePoint (codePoint, opts = {}) {
+  const entry = resolveScriptFontForCodePoint(codePoint)
+  if (!entry) return null
+  return ensureFontEntry(entry, { label: 'Unicode script font', ...opts })
+}
+
+export async function ensureUnifontForCodePoint (codePoint, opts = {}) {
+  if (getConfig().enableUnifontFallback === false) return null
+  const entry = resolveFallbackFontForCodePoint(codePoint)
+  if (!entry) return null
+  return ensureFontEntry(entry, { label: 'GNU Unifont catch-all font', ...opts })
+}
+
 /**
- * Ensures on-demand script fonts for every codepoint in a grapheme cluster.
+ * Ensures on-demand script fonts (and optional GNU Unifont catch-all fallback)
+ * for missing codepoints in a grapheme cluster.
  * @param {number[]} codePoints
+ * @param {{ allowUnifont?: boolean, forceUnifont?: boolean }} [options]
  * @returns {Promise<Array<{ file: string, family: string, downloaded: boolean }>>}
  */
-export async function ensureFontsForCodePoints (codePoints = []) {
+export async function ensureFontsForCodePoints (codePoints = [], { allowUnifont = false, forceUnifont = false } = {}) {
   const seenFiles = new Set()
   const results = []
   for (const cp of codePoints) {
-    const entry = resolveScriptFontForCodePoint(cp)
+    const entry = forceUnifont
+      ? (getConfig().enableUnifontFallback === false ? null : resolveFallbackFontForCodePoint(cp))
+      : (resolveScriptFontForCodePoint(cp) || (allowUnifont && getConfig().enableUnifontFallback !== false ? resolveFallbackFontForCodePoint(cp) : null))
     if (!entry || seenFiles.has(entry.filename)) continue
     seenFiles.add(entry.filename)
-    const loaded = await ensureFontForCodePoint(cp)
+    const loaded = await ensureFontEntry(entry, {
+      label: forceUnifont || entry.folder?.startsWith('Unifont') ? 'GNU Unifont catch-all font' : 'Unicode script font',
+    })
     if (loaded) results.push(loaded)
   }
   return results

@@ -25,7 +25,8 @@
     "./imessage": "./src/generators/chat/imessage.v1.js",
     "./loli-license": "./src/generators/fun/loliLicense.v1.js",
     "./network": "./src/core/network.js",
-    "./waifu": "./src/core/waifu.js"
+    "./waifu": "./src/core/waifu.js",
+    "./reporter": "./src/core/reporter.js"
   },
   "files": [
     "assets",

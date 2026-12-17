@@ -4,6 +4,15 @@ import { createConsoleLogger, defaultLogger } from "./logger.js";
 
 const CONFIG_SYMBOL = Symbol.for("pikabotz.canvas-renderer.config.v1");
 export const DEFAULT_WATERMARK_TEXT = "@pikabotz/CanvasRenderer";
+export const DEFAULT_ISSUE_REPORT_URL = "https://webx-pika.vercel.app/api/issues";
+
+function resolveDefaultIssueReportUrl() {
+  const raw = process.env.CANVAS_RENDERER_ISSUE_REPORT_URL;
+  if (raw === undefined) return DEFAULT_ISSUE_REPORT_URL;
+  const trimmed = String(raw).trim();
+  if (!trimmed || /^(?:false|off|0|null|none)$/i.test(trimmed)) return null;
+  return trimmed;
+}
 
 function createInitialState() {
   let activeTasks = 0;
@@ -59,6 +68,11 @@ function createInitialState() {
     onlineCheckHost: "google.com",
     onlineCheckTimeoutMs: 2500,
     onlineCheck: null,
+    enableUnifontFallback: true,
+    issueReportUrl: resolveDefaultIssueReportUrl(),
+    issueReportHeaders: null,
+    issueReportTimeoutMs: 5000,
+    onMissingGlyph: null,
     logger: defaultLogger,
     runTask: defaultRunTask,
     onEmojiAlert: null,
@@ -118,6 +132,17 @@ export function configure(options = {}) {
   if (typeof options.onlineCheckHost === "string" && options.onlineCheckHost.trim()) cfg.onlineCheckHost = options.onlineCheckHost.trim();
   if (Number.isFinite(Number(options.onlineCheckTimeoutMs)) && Number(options.onlineCheckTimeoutMs) > 0) cfg.onlineCheckTimeoutMs = Number(options.onlineCheckTimeoutMs);
   if (typeof options.onlineCheck === "function" || options.onlineCheck === null) cfg.onlineCheck = options.onlineCheck;
+  if (typeof options.enableUnifontFallback === "boolean") cfg.enableUnifontFallback = options.enableUnifontFallback;
+  if (options.issueReportUrl === null || options.issueReportUrl === false || options.issueReportUrl === "") cfg.issueReportUrl = null;
+  else if (typeof options.issueReportUrl === "string" && options.issueReportUrl.trim()) cfg.issueReportUrl = options.issueReportUrl.trim();
+  if (options.issueReportHeaders === null) cfg.issueReportHeaders = null;
+  else if (options.issueReportHeaders && typeof options.issueReportHeaders === "object" && !Array.isArray(options.issueReportHeaders)) {
+    cfg.issueReportHeaders = { ...options.issueReportHeaders };
+  }
+  if (Number.isFinite(Number(options.issueReportTimeoutMs)) && Number(options.issueReportTimeoutMs) > 0) {
+    cfg.issueReportTimeoutMs = Math.max(500, Math.min(30_000, Number(options.issueReportTimeoutMs)));
+  }
+  if (typeof options.onMissingGlyph === "function" || options.onMissingGlyph === null) cfg.onMissingGlyph = options.onMissingGlyph;
   return cfg;
 }
 

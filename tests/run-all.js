@@ -10,11 +10,15 @@ import { createCanvas } from "@napi-rs/canvas";
 import {
   CATEGORIES,
   CanvasValidationError,
+  DEFAULT_ISSUE_REPORT_URL,
   DEFAULT_WATERMARK_TEXT,
   OFFLINE_ERROR_MESSAGE,
   REGISTRY,
+  UnicodeFontResolver,
+  UnicodeRenderer,
   WAIFU_SFW_CATEGORIES,
   assertInternetConnection,
+  buildMissingGlyphReport,
   SUPPORTED_EMOJI_FAMILIES,
   SUPPORTED_QUALITIES,
   botCard,
@@ -23,7 +27,9 @@ import {
   connected,
   createDefaultAvatarCanvas,
   disneyLogo,
+  ensureFontForCodePoint,
   fetchWaifuImage,
+  getConfig,
   greeting,
   imessage,
   levelUp,
@@ -31,6 +37,10 @@ import {
   multiStroke,
   quotely,
   rankUp,
+  reportMissingGlyph,
+  resetOfflineNoticeState,
+  resetReportedGlyphs,
+  resolveFallbackFontForCodePoint,
   resolveGenerator,
   resolveScriptFontForCodePoint,
   uptime,
@@ -38,7 +48,8 @@ import {
 
 const execFileAsync = promisify(execFile);
 const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "canvas-renderer-test-"));
-configure({ cacheDir: path.join(tmpDir, "cache"), logLevel: "error", defaultEmojiFamily: "off" });
+const initialIssueReportUrl = getConfig().issueReportUrl;
+configure({ cacheDir: path.join(tmpDir, "cache"), logLevel: "error", defaultEmojiFamily: "off", issueReportUrl: null });
 
 let passed = 0;
 async function test(name, fn) { await fn(); passed++; console.log(`  [PASS] ${name}`); }
@@ -274,6 +285,130 @@ await test("Shared online connectivity service, multi-provider waifu engine & lo
   }
 });
 
+await test("Multi-font combining clusters (▄︻̷̿┻̿═━一), CJK Compatibility Forms, GNU Unifont fallback, offline font guard & issue reporter", async () => {
+  // 1) CJK Compatibility Form U+FE3B ('︻') resolves to NotoSansSC & Unifont catch-all covers BMP + Upper planes
+  assert.equal(resolveScriptFontForCodePoint(0xFE3B)?.filename, "NotoSansSC-Regular.otf");
+  assert.equal(resolveFallbackFontForCodePoint(0xFE3B)?.filename, "Unifont-BMP.otf");
+  assert.equal(resolveFallbackFontForCodePoint(0x1D5A6)?.filename, "Unifont-Upper.otf");
+
+  // 2) Mixed-font combining cluster (`︻̷̿` = U+FE3B + U+0337 + U+033F) resolves cleanly via CSS fallback stack (no U+FFFD!)
+  const fakeResolver = new UnicodeFontResolver({ primaryFamily: "SF-Pro", fontDirs: [] });
+  fakeResolver.initialized = true;
+  fakeResolver.fonts = [
+    { family: "SF-Pro", file: null, postscript: "SF-Pro", characterSet: new Set([0x0337, 0x033F, 0x2584, 0x253B, 0x2550, 0x2501]), weight: 400, italic: false },
+    { family: "Noto Sans SC", file: null, postscript: "NotoSansSC", characterSet: new Set([0xFE3B, 0x4E00]), weight: 400, italic: false },
+    { family: "Unifont", file: null, postscript: "Unifont", characterSet: new Set([0xFE3B, 0x0337, 0x033F, 0x2584]), weight: 400, italic: false },
+  ];
+  fakeResolver.byFamily.set("sf-pro", [fakeResolver.fonts[0]]);
+  fakeResolver.byFamily.set("noto sans sc", [fakeResolver.fonts[1]]);
+  fakeResolver.byFamily.set("unifont", [fakeResolver.fonts[2]]);
+
+  // Single-font match prefers Noto Sans SC / SF-Pro over Unifont (never lets Unifont hijack normal glyphs)
+  const blockResolved = fakeResolver.resolveGrapheme("▄");
+  assert.equal(blockResolved.family, "SF-Pro");
+  assert.equal(blockResolved.complete, true);
+
+  // Mixed-font cluster with Unifont removed must still resolve complete via ["Noto Sans SC", "SF-Pro"]
+  fakeResolver.fonts.pop();
+  fakeResolver.byFamily.delete("unifont");
+  fakeResolver.codePointCache.clear();
+  fakeResolver.graphemeCache.clear();
+
+  const gunCluster = fakeResolver.resolveGrapheme("︻̷̿");
+  assert.equal(gunCluster.complete, true);
+  assert.equal(gunCluster.mixed, true);
+  assert.deepEqual(gunCluster.families, ["Noto Sans SC", "SF-Pro"]);
+  assert.deepEqual(gunCluster.missingCodePoints, []);
+
+  const ur = new UnicodeRenderer({ fontResolver: fakeResolver, emoji: false });
+  const fakeCtx = {
+    font: "",
+    measureText(str) { return { width: str.length * 10, actualBoundingBoxAscent: 28, actualBoundingBoxDescent: 4 }; },
+  };
+  const measured = await ur.measure(fakeCtx, "▄︻̷̿┻̿═━一", { fontSize: 40, autoDownloadScriptFonts: false, reportMissingGlyphs: false });
+  const combinedRenderText = measured.runs.map((r) => r.renderText).join("");
+  assert.equal(combinedRenderText, "▄︻̷̿┻̿═━一");
+  assert.ok(!combinedRenderText.includes("\uFFFD"), "Combining cluster must not degrade to replacement character");
+  assert.ok(measured.runs.some((r) => r.font.includes('"Noto Sans SC", "SF-Pro"')));
+
+  // 3) Offline font download guard logs cleanly without throwing
+  const warnings = [];
+  const prevLogger = { ...configure({}).logger };
+  resetOfflineNoticeState();
+  configure({
+    onlineCheck: async () => false,
+    logger: { error() {}, warn(m) { warnings.push(String(m)); }, info() {}, success() {}, debug() {} },
+  });
+  try {
+    const resOffline = await ensureFontForCodePoint(0x14400); // Anatolian Hieroglyphs (not cached)
+    assert.equal(resOffline, null);
+    assert.ok(warnings.some((w) => w.toLowerCase().includes("no internet connection")));
+  } finally {
+    configure({ onlineCheck: null, logger: prevLogger });
+    resetOfflineNoticeState();
+  }
+
+  // 4) Privacy-safe missing-glyph reporter: callback + POST webhook + deduplication + offline skip
+  resetReportedGlyphs();
+  const sampleReport = buildMissingGlyphReport({
+    grapheme: "𒀖",
+    missingCodePoints: [0x12016],
+    clusterCodePoints: [0x12016],
+    primaryFamily: "SF-Pro",
+  });
+  assert.equal(DEFAULT_ISSUE_REPORT_URL, "https://webx-pika.vercel.app/api/issues");
+  if (process.env.CANVAS_RENDERER_ISSUE_REPORT_URL === undefined) {
+    assert.equal(initialIssueReportUrl, DEFAULT_ISSUE_REPORT_URL);
+  }
+  assert.equal(sampleReport.id, "canvas_renderer");
+  assert.equal(sampleReport.type, "package");
+  assert.equal(typeof sampleReport.timestamp, "number");
+  assert.equal(sampleReport.glyph.missing[0].codePoint, "U+12016");
+  assert.equal(sampleReport.technical_data.packageVersion, "1.0.2");
+
+  const posted = [];
+  const cbEvents = [];
+  configure({
+    issueReportUrl: "https://issues.example.test/api/canvas-issues",
+    onMissingGlyph: (rep) => cbEvents.push(rep),
+    onlineCheck: async () => true,
+  });
+  try {
+    const r1 = await reportMissingGlyph(
+      { grapheme: "𒀖", missingCodePoints: [0x12016], clusterCodePoints: [0x12016] },
+      {
+        fetchImpl: async (url, init) => {
+          posted.push({ url, body: JSON.parse(init.body) });
+          return { ok: true, status: 201 };
+        },
+      },
+    );
+    assert.equal(r1.sent, true);
+    assert.equal(posted.length, 1);
+    assert.equal(cbEvents.length, 1);
+    assert.equal(posted[0].body.id, "canvas_renderer");
+
+    // Second report for the same codepoint is deduplicated
+    const r2 = await reportMissingGlyph(
+      { grapheme: "𒀖", missingCodePoints: [0x12016], clusterCodePoints: [0x12016] },
+      { fetchImpl: async () => { throw new Error("should not be called"); } },
+    );
+    assert.equal(r2.deduplicated, true);
+
+    // Offline check skips POST cleanly without throwing
+    configure({ onlineCheck: async () => false });
+    const r3 = await reportMissingGlyph(
+      { grapheme: "𓀀", missingCodePoints: [0x13000], clusterCodePoints: [0x13000] },
+      { fetchImpl: async () => { throw new Error("should not be called while offline"); } },
+    );
+    assert.equal(r3.sent, false);
+    assert.equal(r3.reason, "offline");
+  } finally {
+    configure({ issueReportUrl: null, onMissingGlyph: null, onlineCheck: null });
+    resetReportedGlyphs();
+  }
+});
+
 await test("CLI list, info & direct file generation work end-to-end", async () => {
   const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "bin", "canvas-renderer.js");
   const listOut = await execFileAsync(process.execPath, [cliPath, "list"]);
@@ -283,7 +418,7 @@ await test("CLI list, info & direct file generation work end-to-end", async () =
   const genOut = await execFileAsync(process.execPath, [
     cliPath, "quotely", "--name", "CLI User", "--text", "Hello from CLI!",
     "--quality", "360p", "--format", "webp", "--emojiFamily", "off", "--output", outFile,
-  ]);
+  ], { env: { ...process.env, CANVAS_RENDERER_ISSUE_REPORT_URL: "off" } });
   assert.ok(genOut.stdout.includes("Rendered quotely"));
   assert.ok((await fs.stat(outFile)).size > 500);
 });

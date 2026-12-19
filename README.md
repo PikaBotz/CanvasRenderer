@@ -23,30 +23,30 @@ Jump straight to any generator below. Rich generators include both a **Quick** c
 * **Logos:** [Disney Logo (v1 & v2)](#4-disney-logo-logos) • [Multi Stroke Text](#5-multi-stroke-text-logos)
 * **Cards:** [Connected Banner](#6-connected-banner-cards) • [Bot Card](#7-bot-card-cards) • [Greeting (Welcome / Goodbye)](#8-greeting-cards) • [Uptime (v1 & v2)](#9-uptime-cards) • [Level Up](#10-level-up-cards) • [Rank Up](#11-rank-up-cards)
 * **Terminal:** [CLI Quick Commands](#cli-quick-commands)
+* **Reference:** [Avatar & Fallback Pipeline](#3-avatar--fallback-pipeline-avatar-vs-avatartype) • [Global Configuration](#1-global-configuration-configure) • [Online Utilities](#9-online-utilities-network-waifu--missing-glyph-reporter)
 
 ---
 
 ### 1. Quotely (`chat`)
 
-<!-- 1080p Showcase Previews: drop files into docs/examples/ -->
 | Quick Output | Detailed Multi-Bubble Output |
 | :---: | :---: |
 | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/quotely-quick.webp" alt="Quotely Quick Example (1080p)" width="420" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/quotely-detailed.webp" alt="Quotely Detailed Example (1080p)" width="420" /> |
 
-**Quick (Default Usage)**
+**Quick**
 ```js
 import { quotely } from "@pikabotz/canvas-renderer";
 
 // Returns a transparent PNG Buffer (or pass output: "./quote.webp" to save directly)
 const buffer = await quotely({
-  avatar: "https://example.com/avatar.jpg", // path, URL, Buffer, or omit for default contact icon
+  avatar: "https://example.com/avatar.jpg", // optional: path, URL, Buffer, or omit for fallback silhouette
   name: "Pika-Kun",
   text: "Hello world! 🖤🥀",
 });
 ```
 
 <details>
-<summary><b>Detailed (Deep Customization — Multi-Bubble, Gradients, Rainbow Ring, Photo Borders, Quoted Preview &amp; Cropped BG)</b></summary>
+<summary><b>Detailed (Multi-Bubble, Gradients, Rainbow Ring, Photo Borders, Quoted Preview &amp; Cropped BG)</b></summary>
 
 ```js
 import { quotely } from "@pikabotz/canvas-renderer";
@@ -60,7 +60,9 @@ await quotely()
   .backgroundRadius(28)
   .bubbles([                                  // Supports 1 to 10 bubbles!
     {
-      avatar: "./user1.png",
+      avatar: "./user1.png",                  // actual image overrides avatarType; falls back if load fails
+      avatarType: "person",                   // fallback silhouette: "person" (default) | "group" | "channel"
+      avatarFallbackColor: "aurora",          // background paint for the fallback silhouette
       avatarRing: { enabled: true, color: "rainbow", width: 7, gap: 4 },
       name: "Pika-Kun",
       subName: "+91 98765 43210",
@@ -68,7 +70,9 @@ await quotely()
       nameFont: "archivo",                    // sf-pro | archivo | brush | squid | ocr | sonic | disney
       nameFontSize: 40,
       bubbleColor: "#ffffff",
-      text: "Check out this photo with top/bottom borders!\n\nLine breaks work cleanly too.",
+      text: "Check out this photo with top/bottom borders!
+
+Line breaks work cleanly too.",
       textColor: "#111827",
       timestamp: "10:42 AM",
       quoted: {
@@ -85,7 +89,7 @@ await quotely()
     },
     {
       side: "right",
-      avatarType: "group",                    // multi-head group fallback if no avatar provided
+      avatarType: "group",                    // no avatar passed -> renders multi-head group silhouette
       name: "Dev Squad",
       nameColor: "#38bdf8",
       bubbleColor: ["#0f172a", "#1e1b4b"],
@@ -107,25 +111,27 @@ await quotely()
 | :---: | :---: |
 | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/imessage-quick.webp" alt="iMessage Quick Example (1080p)" width="300" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/imessage-detailed.webp" alt="iMessage Detailed Example (1080p)" width="300" /> |
 
-**Quick (Default Usage)**
+**Quick**
 ```js
 import { imessage } from "@pikabotz/canvas-renderer";
 
 const buffer = await imessage({
   name: "Pika-Kun",
-  caption: "Are we shipping v1.0 today? 🚀",
+  avatar: "./pfp.jpg",                        // optional: path, URL, Buffer (alias: profilePic)
+  caption: "Are we shipping v1.0.2 today? 🚀",
 });
 ```
 
 <details>
-<summary><b>Detailed (Light/Dark Theme, Attached Photo, Clock, Group Fallback &amp; JPG/WebP Output)</b></summary>
+<summary><b>Detailed (Avatar + Fallback Type, Light/Dark Theme, Attached Photo, Clock &amp; JPG/WebP Output)</b></summary>
 
 ```js
 import { imessage } from "@pikabotz/canvas-renderer";
 
 await imessage()
   .name("PikaBotz Group")
-  .avatarType("group")                        // person | group | channel fallback when avatar omitted
+  .avatar("./group-icon.jpg")                 // actual contact photo (or pass `profilePic`); overrides avatarType when loaded
+  .avatarType("group")                        // fallback silhouette ONLY if avatar is omitted or fails to load: "person" | "group" | "channel"
   .clock("9:41")
   .dark(false)                                // true = iOS Dark Mode, false = iOS Light Mode
   .image("./attachment.jpg")
@@ -144,14 +150,14 @@ await imessage()
 | :---: | :---: |
 | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/loli-license-quick.webp" alt="Loli License Flat Example (1080p)" width="420" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/loli-license-3d.webp" alt="Loli License 3D Example (1080p)" width="420" /> |
 
-**Quick (Default Usage)**
+**Quick**
 ```js
 import { loliLicense } from "@pikabotz/canvas-renderer";
 
 const buffer = await loliLicense({
   name: "Pika-Kun",
-  avatar: "./pfp.jpg",
-  loli: "auto", // or "./character.jpg" / URL / Buffer (auto fetches SFW anime art when online)
+  avatar: "./pfp.jpg",                        // optional: falls back to person silhouette if omitted/failed
+  loli: "auto",                               // "auto" fetches SFW anime art when online (or pass path / URL / Buffer)
 });
 ```
 
@@ -169,7 +175,7 @@ await loliLicense()
   .limit("Unlimited")
   .id("000042")
   .avatar("./pfp.jpg")
-  .loli("./character.jpg")
+  .loli("./character.jpg")                    // or "auto" (with optional .waifuCategory("neko"))
   // Deep background options (or keep "transparent")
   .backgroundImage("./studio-bg.jpg")
   .backgroundBlur(10)
@@ -199,7 +205,7 @@ await loliLicense()
 | **v1** | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v1.webp" alt="Disney Logo v1 Normal (1080p)" width="340" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v1-custom.webp" alt="Disney Logo v1 Custom (1080p)" width="340" /> |
 | **v2** | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v2.webp" alt="Disney Logo v2 Normal (1080p)" width="340" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/disney-logo-v2-custom.webp" alt="Disney Logo v2 Custom (1080p)" width="340" /> |
 
-**Quick (Default Usage)**
+**Quick**
 ```js
 import { disneyLogo } from "@pikabotz/canvas-renderer";
 
@@ -232,6 +238,7 @@ await disneyLogo()
 
 <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/multi-stroke.webp" alt="Multi Stroke Text Example (1080p)" width="520" />
 
+**Quick**
 ```js
 import { multiStroke } from "@pikabotz/canvas-renderer";
 
@@ -262,6 +269,8 @@ const buffer = await connected({ title: "PIKABOTZ", bodyText: "CONNECTED" });
 <summary><b>Detailed (Colors, Gradients, Background Blur/Brightness, Center Shadow &amp; Text Outlines/Shadows)</b></summary>
 
 ```js
+import { connected } from "@pikabotz/canvas-renderer";
+
 await connected()
   .title("MY APP")
   .bodyText("ONLINE")
@@ -271,7 +280,7 @@ await connected()
   .bodyTextColor("ocean")
   .bgTextColor("#38bdf8")
   .bgTextOpacity(0.24)
-  .background("./city.jpg")
+  .background("./city.jpg")                   // defaults to bundled night_city.png if omitted/failed
   .backgroundBlur(6)
   .backgroundBrightness(0.85)
   .backgroundShadow(true)
@@ -283,7 +292,7 @@ await connected()
   .textShadowColor("#000000")
   .textShadowOpacity(0.8)
   .textShadowBlur(18)
-  .character("./my-character.png") // or `false` for pure typographic banner
+  .character("./my-character.png")            // defaults to bundled girl.png; pass `false` for text-only banner
   .quality("2k")
   .toFile("./out/connected.webp");
 ```
@@ -293,7 +302,9 @@ await connected()
 
 ### 7. Bot Card (`cards`)
 
-<img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/bot-card.webp" alt="Bot Card Example (1080p)" width="620" />
+| Default | Detailed (Custom Fonts, Colors &amp; Pills) |
+| :---: | :---: |
+| <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/bot-card.webp" alt="Bot Card Default Example (1080p)" width="420" /> | <img src="https://cdn.jsdelivr.net/gh/PikaBotz/CanvasRenderer@main/docs/examples/bot-card-detailed.webp" alt="Bot Card Detailed Example (1080p)" width="420" /> |
 
 **Quick**
 ```js
@@ -307,9 +318,11 @@ const buffer = await botCard({
 ```
 
 <details>
-<summary><b>Detailed (Custom Fonts, Colors, Opacity, Optional Mode Label &amp; Custom Pills Array)</b></summary>
+<summary><b>Detailed (Custom Fonts, Colors, Opacity, Optional Mode Label, Avatar &amp; Custom Pills Array)</b></summary>
 
 ```js
+import { botCard } from "@pikabotz/canvas-renderer";
+
 await botCard()
   .botName("PikaBotz")
   .botNameFont("archivo")
@@ -319,20 +332,21 @@ await botCard()
   .subtitleColor("#e2e8f0")
   .subtitleOpacity(0.85)
   .version("2.0.0")
-  .modeLabel("(pro⚡)")                 // omit for no mode label
+  .modeLabel("(pro⚡)")                        // omit for no mode label
   .headline("WELCOME ABOARD!")
   .headlineFont("archivo")
   .headlineColor("aurora")
   .pills([
     { title: "Fast AI", icon: "./ai-icon.png" },
-    { title: "No Icon Pill" },        // omit `icon` for clean text-only pill
+    { title: "No Icon Pill" },                // omit `icon` for clean text-only pill
     { title: "4K Canvas", icon: "https://example.com/icon.png" },
   ])
   .pillsFont("sf-pro")
   .pillsColor("#f8fafc")
   .pillsOpacity(0.95)
-  .avatar("./logo.png")
-  .background("./backdrop.jpg")
+  .avatar("./logo.png")                       // overrides avatarType when loaded
+  .avatarType("person")                       // fallback silhouette if avatar omitted/failed: "person" | "group" | "channel"
+  .background("./backdrop.jpg")               // defaults to bundled night_city.png
   .quality("2k")
   .toFile("./out/bot-card.png");
 ```
@@ -358,6 +372,8 @@ const goodbye = await greeting({ greetingText: "GOODBYE", themeColor: "#f70c0c",
 <summary><b>Detailed (Custom Typography, Theme/Field Colors, Rainbow Avatar Ring, Background Blur &amp; Platform Badge)</b></summary>
 
 ```js
+import { greeting } from "@pikabotz/canvas-renderer";
+
 await greeting()
   .greetingText("WELCOME")
   .greetingFont("sf-pro")
@@ -370,13 +386,13 @@ await greeting()
   .memberNameShadow(true)
   .memberNameShadowColor("#000000")
   .memberAvatarRing(true)
-  .memberAvatarRingColor("rainbow") // default "rainbow" when ring enabled
-  .memberCount(1024)                // auto-formats as "1024th Member Count" (1st/2nd/3rd/4th..xxth)
+  .memberAvatarRingColor("rainbow")           // default "rainbow" when ring enabled
+  .memberCount(1024)                          // auto-formats as "1024th Member Count" (1st/2nd/3rd/4th..xxth)
   .memberCountColor("#38bdf8")
-  .platform("TG")                   // "WA" | "TG" | omit for ✨ emoji | "none" for blank
-  .gcAvatar("./group.png")          // defaults to multi-head group contact silhouette
-  .userAvatar("./user.png")         // defaults to person contact silhouette
-  .background("./banner.jpg")
+  .platform("TG")                             // "WA" | "TG" | omit for ✨ emoji | "none" for blank
+  .gcAvatar("./group.png")                    // alias: groupAvatar; defaults to multi-head group silhouette
+  .userAvatar("./user.png")                   // alias: avatar; defaults to person silhouette
+  .background("./banner.jpg")                 // defaults to bundled night_city.png
   .backgroundBlur(16)
   .quality("2k")
   .toFile("./out/welcome.png");
@@ -421,21 +437,26 @@ const buffer = await levelUp({
 ```
 
 <details>
-<summary><b>Detailed (Custom Color Theme, Title, Subtitle, Points Name, Bottom Text &amp; Fonts)</b></summary>
+<summary><b>Detailed (Custom Color Theme, Avatar Fallback, Title, Subtitle, Points Name, Bottom Text &amp; Fonts)</b></summary>
 
 ```js
+import { levelUp } from "@pikabotz/canvas-renderer";
+
 await levelUp()
   .title("LEVEL UP")
   .subtitle("CONGRATULATIONS!")
   .username("Pika-Kun ✨")
   .usernameFont("sf-pro")
   .usernameColor("#ffffff")
+  .avatar("./pfp.jpg")                        // overrides avatarType when loaded
+  .avatarType("person")                       // fallback silhouette if avatar omitted/failed
   .level(25)
   .currentExp(1850)
   .requiredExp(2500)
   .pointsName("XP")
   .bottomText("KEEP GOING!")
-  .themeColor("cyan")             // "gold" (default) | "cyan" | "emerald" | "crimson" | "purple" | any #hex
+  .themeColor("cyan")                         // "gold" (default) | "cyan" | "emerald" | "crimson" | "purple" | any #hex
+  .background("./backdrop.jpg")               // defaults to bundled night_city.png
   .quality("2k")
   .toFile("./out/level-up.png");
 ```
@@ -464,21 +485,26 @@ const buffer = await rankUp({
 ```
 
 <details>
-<summary><b>Detailed (Custom Color Theme, Custom Rank Icon, Typography, Subtitle &amp; Bottom Text)</b></summary>
+<summary><b>Detailed (Custom Color Theme, Avatar Fallback, Custom Rank Icon, Typography, Subtitle &amp; Bottom Text)</b></summary>
 
 ```js
+import { rankUp } from "@pikabotz/canvas-renderer";
+
 await rankUp()
   .title("RANK UP")
   .subtitle("RANK UP! KEEP GOING!")
   .username("Pika-Kun ✨")
   .communityText("Elite Member")
+  .avatar("./pfp.jpg")                        // overrides avatarType when loaded
+  .avatarType("person")                       // fallback silhouette if avatar omitted/failed
   .rankName("Diamond x2")
-  .rankIcon("./diamond-badge.png") // optional custom image (path, URL, or Buffer)
+  .rankIcon("./diamond-badge.png")            // optional custom emblem image (defaults to procedural rank emblem)
   .currentPoints(5200)
   .requirePoints(7500)
   .pointsName("RP")
   .bottomText("YOU'RE DOING GREAT!")
-  .themeColor("emerald")           // "purple" (default) | "gold" | "cyan" | "emerald" | "crimson" | any #hex
+  .themeColor("emerald")                      // "purple" (default) | "gold" | "cyan" | "emerald" | "crimson" | any #hex
+  .background("./backdrop.jpg")               // defaults to bundled night_city.png
   .quality("2k")
   .toFile("./out/rank-up.png");
 ```
@@ -497,11 +523,10 @@ npx canvas-renderer info loliLicense
 
 # Render directly to a PNG, JPG, or WebP file
 npx canvas-renderer quotely --name "Pika" --text "Waku waku! 🔥" --quality 2k --output ./quote.webp
-npx canvas-renderer loliLicense --name "Pika" --is3D --glare.style holographic --output ./license.png
+npx canvas-renderer loliLicense --name "Pika" --loli auto --is3D --glare.style holographic --output ./license.png
 npx canvas-renderer disneyLogo --version 2 --text1 "PikaBotz" --text2 "Studios" --output ./disney.jpg
 ```
 
----
 ---
 
 <!-- ====================================================================== -->
@@ -511,7 +536,7 @@ npx canvas-renderer disneyLogo --version 2 --text1 "PikaBotz" --text2 "Studios" 
 
 ## Technical Reference
 
-Everything below covers global configuration, output pipelines, font/emoji engines, validation, and advanced customization.
+Everything below covers global configuration, input/output pipelines, avatar & fallback resolution, font/emoji engines, validation, and built-in online utilities.
 
 ### 1. Global Configuration (`configure()`)
 
@@ -521,7 +546,7 @@ Call `configure()` once at application startup to customize caching, logging, co
 import { configure } from "@pikabotz/canvas-renderer";
 
 configure({
-  cacheDir: "./.cache/canvas-renderer",   // stores downloaded SF-Pro, Noto script fonts & emoji cache
+  cacheDir: "./.cache/canvas-renderer",   // stores downloaded SF-Pro, Noto script fonts, Unifont & emoji cache
   defaultQuality: "4k",                   // "360p" | "480p" | "720p" | "1080p" | "2k" | "4k" | "8k"
   defaultFormat: "png",                   // "png" | "jpg" | "webp"
   defaultEncodeQuality: 92,               // 1..100 (JPG / WebP)
@@ -529,11 +554,14 @@ configure({
   emojiFallbackOrder: ["twemoji", "openmoji", "noto"],
   maxPixels: 56_000_000,                  // OOM safety pixel cap
   logLevel: "warn",                       // "silent" | "error" | "warn" | "info" | "debug"
-  // Optional: automatic GNU Unifont catch-all & missing-glyph issue reporting
+  // Automatic GNU Unifont catch-all & privacy-safe missing-glyph issue reporting
   enableUnifontFallback: true,            // auto-downloads GNU Unifont BMP/Upper if Noto/system fonts lack a glyph
-  issueReportUrl: "https://webx-pika.vercel.app/api/issues", // default privacy-safe missing-glyph collector (set null/false or CANVAS_RENDERER_ISSUE_REPORT_URL=off to disable)
+  issueReportUrl: "https://webx-pika.vercel.app/api/issues", // set null/false or CANVAS_RENDERER_ISSUE_REPORT_URL=off to disable
   // issueReportHeaders: { "x-api-key": "..." },
   // onMissingGlyph: (report) => console.warn(report.issue),
+  // Online check overrides (used by loli: "auto", on-demand fonts & reporter)
+  // onlineCheckHost: "google.com",
+  // onlineCheckTimeoutMs: 2500,
   // Optional: plug in your own logger or heavy job queue (e.g. AnyaBotV3's heavy.run)
   // logger: myLogger,
   // runTask: (meta, fn) => myQueue.run(meta, fn),
@@ -542,7 +570,7 @@ configure({
 
 ### 2. Universal Input & Output Support
 
-* **Inputs:** Every image parameter (`avatar`, `background`, `backgroundImage`, `photo`, `loli`, `character`, `image`, `bg`) accepts:
+* **Inputs:** Every image parameter (`avatar`, `profilePic`, `gcAvatar`, `userAvatar`, `background`, `backgroundImage`, `bubbleImage`, `photo`, `loli`, `character`, `image`, `bg`, `rankIcon`, `pills[].icon`) accepts:
   * Local file path (`"./pic.png"`)
   * Remote `http(s)://` URL *(SSRF-protected: blocks loopback, private LAN IPs, link-local metadata endpoints, and enforces a 16 MB limit)*
   * `Buffer` or `Uint8Array`
@@ -553,7 +581,29 @@ configure({
   * Pass `output: "./dir/file.webp"` (or call `.toFile("./dir/file.webp")`) → auto-creates directories, writes atomically via temp-file rename, and returns `{ buffer, path, format, width, height, bytes }`.
   * When encoding `jpg`, transparent pixels automatically composite cleanly onto `matteColor` (default `#ffffff`).
 
-### 3. Unified Quality Ladder (`360p` → `8K`)
+### 3. Avatar & Fallback Pipeline (`avatar` vs `avatarType`)
+
+`avatar` and `avatarType` are **two stages of the same fallback pipeline**, not competing options — **`avatar` always wins** when it loads, and **`avatarType` only chooses the placeholder silhouette when `avatar` is missing or fails to load**:
+
+1. **Try the actual image first (`loadMediaImage()`):** The generator attempts to load the provided image (`avatar`, or `profilePic ?? avatar` in `imessage`).
+2. **Never crash on broken media:** If the image is omitted (`null`/`undefined`), points to a non-existent file, hits a network timeout/HTTP error, fails SSRF checks, or contains corrupt bytes, `loadMediaImage()` logs at `debug` level and returns `null`.
+3. **Render the procedural fallback placeholder:** Whenever the loaded image is `null`, the generator draws a crisp, resolution-independent vector placeholder driven by `avatarType`:
+   * `"person"` *(default)* → single contact head-and-shoulders silhouette (`drawDefaultPersonAvatar`)
+   * `"group"` or `"channel"` → 3-head community/group silhouette (`drawDefaultGroupAvatar`)
+
+| Generator | Primary Image Option(s) | Precedence &amp; Fallback When Omitted or Load Fails |
+| :--- | :--- | :--- |
+| **`quotely`** | `avatar` *(per bubble or top-level)* | Loads `avatar` → falls back to `avatarType` (`"person"` default, `"group"`/`"channel"` multi-head) on `avatarFallbackColor` (default `"aurora"`). Set `showAvatar: false` to hide the avatar slot completely. |
+| **`imessage`** | `profilePic` or `avatar` | Checks `profilePic ?? avatar` → falls back to `avatarType` (`"person"` default, `"group"`/`"channel"` multi-head). |
+| **`botCard`** | `avatar`, `background` | `avatar` → `avatarType` silhouette; `background` → bundled `night_city.png`. |
+| **`levelUp`** | `avatar`, `background` | `avatar` → `avatarType` silhouette; `background` → bundled `night_city.png`. |
+| **`rankUp`** | `avatar`, `rankIcon`, `background` | `avatar` → `avatarType` silhouette; `rankIcon` → procedural tier emblem; `background` → bundled `night_city.png`. |
+| **`greeting`** | `userAvatar` *(alias `avatar`)*, `gcAvatar` *(alias `groupAvatar`)*, `background` | `userAvatar` → `"person"` silhouette; `gcAvatar` → `"group"` silhouette; `background` → bundled `night_city.png`. |
+| **`loliLicense`** | `avatar`, `loli` *(aliases `character`, `photo`)* | `avatar` → `"person"` silhouette. `loli`: pass `"auto"` to auto-fetch SFW anime art (throws `ERR_OFFLINE` if offline; falls back to gradient + person silhouette if providers fail) or pass any image (falls back to gradient + person silhouette if omitted/failed). |
+| **`connected`** | `character`, `background` | `character` → bundled `girl.png` (pass `character: false` to omit completely); `background` → bundled `night_city.png`. |
+| **`uptime` (v1)** | `bg` *(alias `background`)* | `bg` → bundled `night_city.png`. |
+
+### 4. Unified Quality Ladder (`360p` → `8K`)
 
 All 11 generators share the same resolution presets scaled uniformly via `ctx.scale()`:
 
@@ -567,7 +617,7 @@ All 11 generators share the same resolution presets scaled uniformly via `ctx.sc
 | `4k` (`2160p`, default) | `3840 px` | `300 MB` | `28.0 MP` |
 | `8k` (`4320p`) | `7680 px` | `480 MB` | `56.0 MP` |
 
-### 4. Custom Fonts & On-Demand Unicode Script Loader
+### 5. Custom Fonts & On-Demand Unicode Script Loader
 
 * **Bundled font aliases:** `default` / `sf-pro`, `archivo`, `brush`, `squid`, `ocr`, `sonic`, `disney`.
 * **Register your own `.ttf` / `.otf` font** globally or per-call:
@@ -587,9 +637,9 @@ await quotely()
   .toBuffer();
 ```
 
-* Missing rare Unicode scripts (Cuneiform, Egyptian Hieroglyphs, Runic, Canadian Aboriginal, Devanagari, Arabic, Hebrew, Thai, CJK & CJK Compatibility Forms like `︻`, etc.) are automatically downloaded on demand from official Google Noto fonts into `cacheDir/fonts/`, with **GNU Unifont** (`BMP` + `Upper`) as an automatic last-resort catch-all and multi-font CSS fallback stacks for mixed combining clusters (such as `▄︻̷̿┻̿═━一`). All on-demand downloads verify internet connectivity first and log a single non-throwing warning when offline.
+* Missing rare Unicode scripts (Cuneiform, Egyptian Hieroglyphs, Runic, Canadian Aboriginal, Devanagari, Arabic, Hebrew, Thai, CJK & CJK Compatibility Forms like `︻`, etc.) are automatically downloaded on demand from official Google Noto fonts into `cacheDir/fonts/`, with **GNU Unifont** (`BMP` + `Upper`) as an automatic last-resort catch-all and multi-font CSS fallback stacks for mixed combining clusters (such as `▄︻̷̿┻̿═━一`). All on-demand downloads check internet connectivity first and log a single non-throwing warning when offline.
 
-### 5. Emoji Family Picker
+### 6. Emoji Family Picker
 
 Select any emoji style globally via `configure({ defaultEmojiFamily })` or per render via `.emojiFamily(...)`:
 
@@ -602,9 +652,9 @@ Select any emoji style globally via `configure({ defaultEmojiFamily })` or per r
 | `local` | Local PNG/SVG directory configured via `localEmojiDir` |
 | `off` | Disable bitmap emoji rendering |
 
-### 6. Footer / Watermark Customization
+### 7. Footer / Watermark Customization
 
-Every generator supports subtle watermark positioning and styling (defaults to `@pikabotz/CanvasRenderer` in the bottom-right corner):
+Every generator supports subtle watermark positioning and styling (defaults to `@pikabotz/CanvasRenderer` in the bottom-right corner; disabled by default on `quotely`):
 
 ```js
 watermark: {
@@ -619,14 +669,20 @@ watermark: {
 }
 ```
 
-### 7. Three-Tier Input Validation
+### 8. Three-Tier Input Validation
 
 Before any Canvas buffer is allocated, `runAllValidators()` validates:
 1. **Common options** (`quality`, `format`, `encodeQuality`, `output`, `version`, `emojiFamily`, `customFonts`, `watermark`)
 2. **Category constraints** (e.g., `chat` max 10 bubbles, `cards` progress bounds `0–100`)
 3. **Generator schema & custom rules** — throwing a structured `CanvasValidationError` containing `.generator` and `.errors[]`.
 
-### 8. Subpath Imports & Direct Renderer Usage
+### 9. Online Utilities (`network`, `waifu` & Missing-Glyph `reporter`)
+
+* **Connectivity (`@pikabotz/canvas-renderer/network`):** `checkInternetConnection()` returns `true`/`false` via fast DNS lookup with timeout abort; `assertInternetConnection()` throws `Error` (`code: "ERR_OFFLINE"`) when offline.
+* **Auto Waifu SFW Fetcher (`@pikabotz/canvas-renderer/waifu`):** `fetchWaifuImage(category)` fetches static SFW anime artwork across 4 zero-API-key providers (`nekos.best`, `waifu.best`, `nekosia.cat`, `nekosapi`) with failover (`waifu`, `neko`, `kitsune`, `husbando`, `maid`, `uniwaifu`, `shinobu`, `megumin`). Used automatically when `loliLicense({ loli: "auto", waifuCategory: "waifu" })` is called.
+* **Missing-Glyph Reporter (`@pikabotz/canvas-renderer/reporter`):** If a glyph still has no font coverage after Noto + GNU Unifont recovery, `reportMissingGlyph()` sends a deduplicated, privacy-safe report (Unicode codepoints + Node/OS metadata only — **never raw user text**) to `DEFAULT_ISSUE_REPORT_URL` (`https://webx-pika.vercel.app/api/issues`). Disable anytime via `configure({ issueReportUrl: null })` or `CANVAS_RENDERER_ISSUE_REPORT_URL=off`.
+
+### 10. Subpath Imports & Direct Renderer Usage
 
 Import only the renderer in projects that build their own Canvas layouts:
 
